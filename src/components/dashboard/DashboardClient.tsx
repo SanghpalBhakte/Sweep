@@ -7,6 +7,7 @@ import { format } from 'date-fns';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { WelcomeScreen } from '@/components/dashboard/WelcomeScreen';
 import { ButtonLink } from '@/components/ui/Button';
+import { RenewalStrip } from '@/components/dashboard/RenewalStrip';
 import { AnimatedCurrency } from '@/components/ui/AnimatedCurrency';
 import { Subscription } from '@/lib/types';
 import {
@@ -84,6 +85,12 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
       )}
     >
       <span className="flex items-baseline">
+        <span
+          aria-hidden="true"
+          className="mr-2.5 inline-flex h-6 w-6 shrink-0 translate-y-[3px] items-center justify-center rounded-[3px] border-[1.5px] border-foreground/40 font-serif text-[13px] leading-none"
+        >
+          {sub.name.trim().charAt(0).toUpperCase()}
+        </span>
         <span className="font-serif text-[17px] leading-tight">{sub.name}</span>
         <i aria-hidden="true" className="leader" />
         <span className="relative font-mono text-[15px] font-semibold tabular-nums whitespace-nowrap">
@@ -103,7 +110,7 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
           ) : null}
         </span>
       </span>
-      <span className="mt-0.5 block font-mono text-xs text-muted-foreground pr-24">
+      <span className={cn('mt-0.5 block pl-[2.125rem] font-mono text-xs text-muted-foreground', group === 'overdue' ? 'pr-24' : 'pr-1')}>
         {notes.join(' · ')}
       </span>
       {group === 'overdue' ? (
@@ -141,6 +148,20 @@ export function DashboardClient() {
     );
     return { count: due.length, total };
   }, [activeSubscriptions, targetCurrency, exchangeRates.rates]);
+
+  // Dots for the 30-day strip
+  const stripItems = useMemo(
+    () =>
+      activeSubscriptions
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          days: getDaysUntil(s.next_renewal_date),
+          amount: convertCurrency(s.amount, s.currency || 'USD', targetCurrency, exchangeRates.rates),
+        }))
+        .filter((i) => i.days >= 0 && i.days <= 30),
+    [activeSubscriptions, targetCurrency, exchangeRates.rates]
+  );
 
   // Statement sections, in date order: overdue, this week, later this month, later
   const groups = useMemo(() => {
@@ -308,6 +329,8 @@ export function DashboardClient() {
               ) : null}
             </div>
 
+            {!isLoading ? <RenewalStrip items={stripItems} /> : null}
+
             <div className="rule-double mt-5 mb-2" />
 
             {isLoading ? (
@@ -355,6 +378,9 @@ export function DashboardClient() {
                 </TallyLine>
                 <TallyLine label="Next 30 days" muted={stats.upcoming30DaysTotal === 0}>
                   {formatCurrency(stats.upcoming30DaysTotal, targetCurrency)}
+                </TallyLine>
+                <TallyLine label="Average per subscription">
+                  {formatCurrency(stats.averageMonthlySpend, targetCurrency)}
                 </TallyLine>
                 {stats.cancelCandidateCount > 0 ? (
                   <Link

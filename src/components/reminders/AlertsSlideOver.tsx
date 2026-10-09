@@ -188,7 +188,7 @@ export function AlertsSlideOver() {
                           <Link
                             href={`/subscriptions/${alert.subscriptionId}/edit`}
                             onClick={closeAlertPanel}
-                            className="max-md:py-3.5 max-md:-my-3.5 text-[11px] font-medium text-[hsl(var(--primary))] hover:underline"
+                            className="tap max-md:-my-3 max-md:px-3 max-md:-mx-3 text-[11px] font-medium text-[hsl(var(--primary))] hover:underline"
                           >
                             Edit
                           </Link>
