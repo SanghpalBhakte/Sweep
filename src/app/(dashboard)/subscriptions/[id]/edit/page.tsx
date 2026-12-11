@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useSubscriptions } from '@/context/SubscriptionContext';
-import { subscriptionService } from '@/lib/services/subscriptionService';
 import { SubscriptionDetailView } from '@/components/subscriptions/SubscriptionDetailView';
 import { Subscription, SubscriptionFormData } from '@/lib/types';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -19,41 +18,10 @@ export default function EditSubscriptionPage() {
   const { subscriptions, categories, paymentMethods, updateSubscription, deleteSubscription, isLoading: isContextLoading } =
     useSubscriptions();
 
-  const [directSubscription, setDirectSubscription] = useState<Subscription | null>(null);
-  const [isDirectLoading, setIsDirectLoading] = useState(false);
+  // The loaded list holds every subscription this person has
+  const subscription = subscriptions.find((s) => s.id === id);
 
-  const contextSubscription = subscriptions.find((s) => s.id === id);
-  const subscription = contextSubscription || directSubscription;
-
-  useEffect(() => {
-    if (!contextSubscription && id && !isContextLoading) {
-      let isMounted = true;
-      setIsDirectLoading(true);
-      subscriptionService
-        .getSubscriptionById(id)
-        .then((data) => {
-          if (isMounted) {
-            setDirectSubscription(data);
-          }
-        })
-        .catch(() => {
-          if (isMounted) {
-            setDirectSubscription(null);
-          }
-        })
-        .finally(() => {
-          if (isMounted) {
-            setIsDirectLoading(false);
-          }
-        });
-
-      return () => {
-        isMounted = false;
-      };
-    }
-  }, [contextSubscription, id, isContextLoading]);
-
-  const isLoading = (isContextLoading && !subscription) || isDirectLoading;
+  const isLoading = isContextLoading && !subscription;
 
   if (isLoading) {
     return (

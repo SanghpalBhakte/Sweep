@@ -41,3 +41,13 @@ _Avoid_: "run-rate", "normalized amount" for Monthly cost.
 **Candidate**: a recurring payment found in a statement that looks like a subscription. One already in the person's list is still shown but left unticked, so it is never added twice.
 
 _Avoid_: "saved mapping" or "statement mapping memory" for Format memory.
+
+## Storage
+
+**Guest**: someone using Sweep without signing in. Everything they save stays in this browser.
+
+**Subscription store**: where one person's subscriptions, categories, payment methods and profile live (`SubscriptionStore` in `src/lib/subscriptions/store/`). There are two: the Guest store (this browser only) and the account store (Supabase). `storeFor` picks one when sign-in is known, so no other code asks "guest or signed in?". Reads never throw: offline, they return the Device copy. Writes throw when they didn't save.
+
+**Device copy**: what the account store keeps in this browser for offline reads, under keys holding the person's id (`sweep_account_<id>_…`). It is never mixed with Guest data: signing in leaves Guest data alone, and signing out removes only the Device copy.
+
+_Avoid_: "local mode" or "offline mode" for Guest, "cache" for Guest data (a Guest's browser copy is the only copy).
