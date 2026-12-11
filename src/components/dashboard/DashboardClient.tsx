@@ -10,6 +10,7 @@ import { InstallCard } from '@/components/pwa/InstallCard';
 import { TurnOnRemindersCard, useShowTurnOnReminders } from '@/components/reminders/TurnOnRemindersCard';
 import { WelcomeScreen } from '@/components/dashboard/WelcomeScreen';
 import { ButtonLink } from '@/components/ui/Button';
+import { RenewalStrip } from '@/components/dashboard/RenewalStrip';
 import { AnimatedCurrency } from '@/components/ui/AnimatedCurrency';
 import { Subscription } from '@/lib/types';
 import {
@@ -474,6 +475,8 @@ export function DashboardClient() {
                 ) : null}
               </p>
             ) : null}
+
+            {!isLoading ? <RenewalStrip subscriptions={activeSubscriptions} view={view} /> : null}
 
             <div className="rule-double mt-5 mb-2" />
 
