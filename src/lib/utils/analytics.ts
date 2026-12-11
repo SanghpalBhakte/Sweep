@@ -7,11 +7,10 @@ import {
   UpcomingPaymentItem,
   ValueRating,
 } from '../types';
-import { convertCurrency, normalizeMonthlyAmount } from './currency';
+import { chargesBetween, monthlyCost, totalMonthly, type CostView } from '../subscriptions/cost';
 import { getDaysUntil, isUpcomingSoon } from './dates';
 import { DEFAULT_OFFLINE_RATES } from '../services/exchangeRateService';
-import { shareSummary } from './shares';
-import { addDays, addMonths, format, subMonths, startOfMonth, parseISO, isBefore } from 'date-fns';
+import { addDays, format, subMonths, startOfMonth, parseISO, isBefore } from 'date-fns';
 
 /**
  * Calculates primary dashboard and overview stats in the preferred display currency.
@@ -23,6 +22,7 @@ export function calculateDashboardStats(
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): DashboardStats {
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
+  const view: CostView = { currency: targetCurrency, rates };
   const pausedSubs = subscriptions.filter((s) => s.status === 'paused');
   const trialSubs = subscriptions.filter((s) => s.is_trial && s.status === 'active');
   const cancelCandidates = subscriptions.filter(
@@ -31,10 +31,7 @@ export function calculateDashboardStats(
   const overdueSubs = activeSubs.filter((s) => getDaysUntil(s.next_renewal_date) < 0);
 
   const monthlyTotal = activeSubs.reduce((acc, sub) => {
-    const rawMonthly =
-      sub.monthly_amount ||
-      normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days);
-    const converted = convertCurrency(rawMonthly, sub.currency || 'USD', targetCurrency, rates);
+    const converted = monthlyCost(sub, view);
     return acc + converted;
   }, 0);
 
@@ -42,10 +39,7 @@ export function calculateDashboardStats(
     activeSubs.length > 0 ? Math.round((monthlyTotal / activeSubs.length) * 100) / 100 : 0;
 
   const potentialMonthlySavings = cancelCandidates.reduce((acc, sub) => {
-    const rawMonthly =
-      sub.monthly_amount ||
-      normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days);
-    const converted = convertCurrency(rawMonthly, sub.currency || 'USD', targetCurrency, rates);
+    const converted = monthlyCost(sub, view);
     return acc + converted;
   }, 0);
 
@@ -95,26 +89,19 @@ export function calculateUpcoming30DayCharges(
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
   const upcoming: UpcomingPaymentItem[] = [];
 
+  const view: CostView = { currency: targetCurrency, rates };
+  const today = new Date();
+  const until = addDays(today, daysWindow);
+
+  // Every charge from today to daysWindow days out, so a 7 day plan counts 4 or 5 times, not once.
   activeSubs.forEach((sub) => {
-    const first = parseISO(sub.next_renewal_date);
-    if (Number.isNaN(first.getTime())) return;
-    const converted = convertCurrency(sub.amount, sub.currency || 'USD', targetCurrency, rates);
-    // Count every charge from today to daysWindow days out,
-    // so a 7 day plan counts 4 or 5 times, not once. Steps are counted from the
-    // first date so month ends do not drift.
-    for (let k = 0; k < 400; k++) {
-      const date =
-        sub.billing_cycle === 'custom'
-          ? addDays(first, k * Math.max(1, sub.custom_interval_days || 30))
-          : addMonths(first, k * (sub.billing_cycle === 'yearly' ? 12 : sub.billing_cycle === 'quarterly' ? 3 : 1));
-      const daysUntil = getDaysUntil(date);
-      if (daysUntil > daysWindow) break;
-      if (daysUntil < 0) continue;
+    for (const charge of chargesBetween(sub, today, until, view)) {
+      const daysUntil = getDaysUntil(charge.date);
       upcoming.push({
         subscription: sub,
-        renewalDate: format(date, 'yyyy-MM-dd'),
+        renewalDate: charge.date,
         amount: sub.amount,
-        convertedAmount: converted,
+        convertedAmount: charge.amount,
         daysUntil,
         isUrgent: daysUntil <= 3,
       });
@@ -135,22 +122,12 @@ export function calculateTopSubscriptions(
 ): TopSubscriptionItem[] {
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
 
-  const items = activeSubs.map((sub) => {
-    const rawMonthly =
-      sub.monthly_amount ||
-      normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days);
-    const convertedMonthly = convertCurrency(
-      rawMonthly,
-      sub.currency || 'USD',
-      targetCurrency,
-      rates
-    );
-    return {
-      sub,
-      rawMonthly,
-      convertedMonthly,
-    };
-  });
+  const view: CostView = { currency: targetCurrency, rates };
+  const items = activeSubs.map((sub) => ({
+    sub,
+    rawMonthly: monthlyCost(sub),
+    convertedMonthly: monthlyCost(sub, view),
+  }));
 
   const totalConvertedMonthly = items.reduce((acc, i) => acc + i.convertedMonthly, 0);
 
@@ -179,6 +156,7 @@ export function calculateSpendTrend(
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): SpendTrendPoint[] {
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
+  const view: CostView = { currency: targetCurrency, rates };
   const points: SpendTrendPoint[] = [];
   const now = new Date();
 
@@ -199,10 +177,7 @@ export function calculateSpendTrend(
     });
 
     const totalMonthly = subsInMonth.reduce((acc, sub) => {
-      const rawMonthly =
-        sub.monthly_amount ||
-        normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days);
-      const converted = convertCurrency(rawMonthly, sub.currency || 'USD', targetCurrency, rates);
+      const converted = monthlyCost(sub, view);
       return acc + converted;
     }, 0);
 
@@ -231,12 +206,10 @@ export function calculateCategoryBreakdown(
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): CategorySpendItem[] {
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
+  const view: CostView = { currency: targetCurrency, rates };
 
   const totalMonthly = activeSubs.reduce((acc, sub) => {
-    const rawMonthly =
-      sub.monthly_amount ||
-      normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days);
-    return acc + convertCurrency(rawMonthly, sub.currency || 'USD', targetCurrency, rates);
+    return acc + monthlyCost(sub, view);
   }, 0);
 
   if (totalMonthly === 0) return [];
@@ -260,10 +233,7 @@ export function calculateCategoryBreakdown(
   activeSubs.forEach((sub) => {
     const catId =
       sub.category_id && knownCategoryIds.has(sub.category_id) ? sub.category_id : 'uncategorized';
-    const rawMonthly =
-      sub.monthly_amount ||
-      normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days);
-    const converted = convertCurrency(rawMonthly, sub.currency || 'USD', targetCurrency, rates);
+    const converted = monthlyCost(sub, view);
 
     const existing = categoryMap.get(catId) || { total: 0, count: 0 };
     categoryMap.set(catId, {
@@ -305,12 +275,10 @@ export function calculateValueRatingBreakdown(
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): ValueRatingBreakdown[] {
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
+  const view: CostView = { currency: targetCurrency, rates };
 
   const totalMonthly = activeSubs.reduce((acc, sub) => {
-    const rawMonthly =
-      sub.monthly_amount ||
-      normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days);
-    return acc + convertCurrency(rawMonthly, sub.currency || 'USD', targetCurrency, rates);
+    return acc + monthlyCost(sub, view);
   }, 0);
 
   const ratings: { rating: ValueRating; label: string }[] = [
@@ -323,10 +291,7 @@ export function calculateValueRatingBreakdown(
   return ratings.map((r) => {
     const subs = activeSubs.filter((s) => s.value_rating === r.rating);
     const monthly = subs.reduce((acc, s) => {
-      const rawMonthly =
-        s.monthly_amount ||
-        normalizeMonthlyAmount(s.amount, s.billing_cycle, s.custom_interval_days);
-      return acc + convertCurrency(rawMonthly, s.currency || 'USD', targetCurrency, rates);
+      return acc + monthlyCost(s, view);
     }, 0);
 
     return {
@@ -357,10 +322,6 @@ export function calculateKillListYearlySavings(
   targetCurrency: string = 'USD',
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): number {
-  const yearly = getKillList(subscriptions).reduce((acc, s) => {
-    const amount = s.shares?.length ? shareSummary(s).yourPart : s.amount;
-    const monthly = normalizeMonthlyAmount(amount, s.billing_cycle, s.custom_interval_days);
-    return acc + convertCurrency(monthly * 12, s.currency || 'USD', targetCurrency, rates);
-  }, 0);
+  const yearly = totalMonthly(getKillList(subscriptions), { currency: targetCurrency, rates }) * 12;
   return Math.round(yearly);
 }

@@ -9,6 +9,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { formatCurrency } from '@/lib/utils/currency';
+import { monthlyCost } from '@/lib/subscriptions/cost';
 import { formatDate } from '@/lib/utils/dates';
 import {
   CalendarClock,
@@ -126,7 +127,7 @@ export function AnnualOptimizationReview({
                       <span>·</span>
                       <span>Works out to:</span>
                       <strong className="text-foreground font-mono">
-                        {formatCurrency(subscription.monthly_amount, subscription.currency)}/mo
+                        {formatCurrency(monthlyCost(subscription), subscription.currency)}/mo
                       </strong>
                     </div>
                   </div>

@@ -16,7 +16,8 @@ import {
 } from './subscriptionPayloadBuilder';
 import { createClient } from '../supabase/client';
 import { calculateDashboardStats } from '../utils/analytics';
-import { normalizeMonthlyAmount, getDefaultCurrency } from '../utils/currency';
+import { getDefaultCurrency } from '../utils/currency';
+import { monthlyCost } from '../subscriptions/cost';
 import { rollForwardRenewalDate } from '../utils/dates';
 import { resolveCategoryDefaultColor } from '../utils/backup';
 import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
@@ -226,11 +227,7 @@ class SubscriptionService {
 
   async createSubscription(form: SubscriptionFormData): Promise<Subscription> {
     const supabase = createClient();
-    const monthlyAmount = normalizeMonthlyAmount(
-      form.amount,
-      form.billing_cycle,
-      form.custom_interval_days
-    );
+    const monthlyAmount = monthlyCost({ amount: form.amount, billing_cycle: form.billing_cycle, custom_interval_days: form.custom_interval_days });
 
     let userId = defaultProfile.id;
 
@@ -345,7 +342,7 @@ class SubscriptionService {
       updates.custom_interval_days !== undefined
         ? updates.custom_interval_days
         : existing.custom_interval_days;
-    const monthlyAmount = normalizeMonthlyAmount(amount, billingCycle, customDays);
+    const monthlyAmount = monthlyCost({ amount, billing_cycle: billingCycle, custom_interval_days: customDays });
 
     const updatedSub: Subscription = {
       ...existing,

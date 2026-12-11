@@ -17,3 +17,15 @@ Domain terms used in Sweep's code and UI. Keep names in code consistent with the
 **Bell alert**: what the in-app bell shows (`deriveAppAlerts`): everything renewing or ending in the next 7 days, plus up to 2 days overdue. It is not a Reminder: it answers "what should I look at this week", not "what to send today".
 
 _Avoid_: "notification" for a Reminder (a notification is only the push Channel's delivery), "dispatch log" (the old `reminder_dispatch_logs` table is no longer written).
+
+## Money
+
+**Monthly cost**: what a subscription costs per month whatever its billing cycle (a yearly plan is a twelfth, a 28-day plan is scaled to an average month). Always worked out from amount and cycle by `monthlyCost` in `src/lib/subscriptions/cost.ts`. The stored `monthly_amount` column is only kept for sorting.
+
+**Charge**: one payment on one date, for the full amount of a billing cycle. `chargesBetween` lists the real charges in a date range, so a weekly plan shows up every week.
+
+**Your part**: what a split subscription costs you after friends pay their shares (`shareSummary(...).yourPart`). Every money total (monthly total, categories, biggest costs, next 7 days, kill list) uses your part. A subscription's own row shows the full price.
+
+**Display currency**: the currency a person sees totals in (`currency_preference`). A subscription with no saved currency is treated as already being in it.
+
+_Avoid_: "run-rate", "normalized amount" for Monthly cost.

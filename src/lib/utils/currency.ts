@@ -91,31 +91,6 @@ export function convertCurrency(
 }
 
 /**
- * Calculate normalized monthly amount from any billing cycle
- */
-export function normalizeMonthlyAmount(
-  amount: number,
-  cycle: BillingCycle,
-  customDays?: number
-): number {
-  if (amount <= 0) return 0;
-
-  switch (cycle) {
-    case 'monthly':
-      return amount;
-    case 'quarterly':
-      return amount / 3;
-    case 'yearly':
-      return amount / 12;
-    case 'custom':
-      if (!customDays || customDays <= 0) return amount;
-      return (amount / customDays) * 30.4375; // average days per month
-    default:
-      return amount;
-  }
-}
-
-/**
  * Format billing cycle label for concise UI display
  */
 export function formatCycle(cycle: BillingCycle, customDays?: number): string {

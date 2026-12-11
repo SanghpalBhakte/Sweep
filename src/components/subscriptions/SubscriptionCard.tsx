@@ -10,9 +10,8 @@ import {
   formatCurrency,
   formatCycle,
   formatCycleFull,
-  convertCurrency,
-  normalizeMonthlyAmount,
 } from '@/lib/utils/currency';
+import { monthlyCost } from '@/lib/subscriptions/cost';
 import { getCountdownBadge, getDaysUntil, formatDate } from '@/lib/utils/dates';
 import { cn } from '@/lib/utils/cn';
 import { cancelStepsFor } from '@/lib/constants/paymentMethods';
@@ -68,14 +67,9 @@ export function SubscriptionCard({ subscription, onToggleStatus }: SubscriptionC
   const isDifferentCurrency = subscription.currency.toUpperCase() !== displayCurrency.toUpperCase();
   // Worked out from the price and cycle, so it is right for 3 month, yearly and custom plans.
   // Shown when the currency differs or the plan is not monthly.
-  const monthlyInOwnCurrency = normalizeMonthlyAmount(
-    subscription.amount,
-    subscription.billing_cycle,
-    subscription.custom_interval_days
-  );
   const convertedMonthly =
     isDifferentCurrency || subscription.billing_cycle !== 'monthly'
-      ? convertCurrency(monthlyInOwnCurrency, subscription.currency, displayCurrency, exchangeRates.rates)
+      ? monthlyCost(subscription, { currency: displayCurrency, rates: exchangeRates.rates, part: 'full' })
       : null;
 
   const due = parseISO(subscription.next_renewal_date);

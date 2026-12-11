@@ -9,7 +9,8 @@ import { Badge } from '../ui/Badge';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { ValueRatingTag } from '../ui/ValueRatingTag';
 import { SubscriptionForm } from './SubscriptionForm';
-import { formatCurrency, formatCycle, convertCurrency, normalizeMonthlyAmount } from '@/lib/utils/currency';
+import { formatCurrency, formatCycle } from '@/lib/utils/currency';
+import { monthlyCost } from '@/lib/subscriptions/cost';
 import { getCountdownBadge, formatDate } from '@/lib/utils/dates';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { downloadSubscriptionIcs } from '@/lib/utils/calendar';
@@ -64,14 +65,9 @@ export function SubscriptionDetailView({
 
   // Worked out from the price and cycle, so it is right for 3 month, yearly and custom plans.
   // Shown when the currency differs or the plan is not monthly.
-  const monthlyInOwnCurrency = normalizeMonthlyAmount(
-    subscription.amount,
-    subscription.billing_cycle,
-    subscription.custom_interval_days
-  );
   const convertedMonthly =
     isDifferentCurrency || subscription.billing_cycle !== 'monthly'
-      ? convertCurrency(monthlyInOwnCurrency, subscription.currency, displayCurrency, exchangeRates.rates)
+      ? monthlyCost(subscription, { currency: displayCurrency, rates: exchangeRates.rates, part: 'full' })
       : null;
 
   // Inferred estimated billing timeline
