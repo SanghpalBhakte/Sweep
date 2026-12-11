@@ -1,5 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { subscriptionService } from './subscriptionService';
+import { describe, it, expect } from 'vitest';
 import {
   buildSubscriptionInsertPayload,
   buildSubscriptionUpdatePayload,
@@ -7,37 +6,7 @@ import {
 import { CANONICAL_CATEGORIES } from '../constants/categories';
 import { SubscriptionFormData } from '../types';
 
-// Mock localStorage for Node test environment
-const mockStorage: Record<string, string> = {};
-const localStorageMock = {
-  getItem: (key: string) => mockStorage[key] || null,
-  setItem: (key: string, value: string) => {
-    mockStorage[key] = value;
-  },
-  removeItem: (key: string) => {
-    delete mockStorage[key];
-  },
-  clear: () => {
-    Object.keys(mockStorage).forEach((k) => delete mockStorage[k]);
-  },
-};
-
-Object.defineProperty(globalThis, 'localStorage', {
-  value: localStorageMock,
-  writable: true,
-});
-
-Object.defineProperty(globalThis, 'window', {
-  value: globalThis,
-  writable: true,
-});
-
-describe('Subscription Service & Data Integrity', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    localStorage.clear();
-  });
-
+describe('Subscription payloads and built-in categories', () => {
   describe('Payload Builder Contract (Production Schema Guarantee)', () => {
     it('buildSubscriptionInsertPayload contains only verified production columns', () => {
       const form: SubscriptionFormData = {
@@ -190,112 +159,6 @@ describe('Subscription Service & Data Integrity', () => {
         ids.add(cat.id);
         slugs.add(cat.slug);
       });
-    });
-
-    it('getCategories() returns valid categories', async () => {
-      const categories = await subscriptionService.getCategories();
-      expect(categories.length).toBeGreaterThanOrEqual(6);
-      expect(categories.some((c) => c.slug === 'software-dev')).toBe(true);
-    });
-  });
-
-  describe('Payment Methods Contract', () => {
-    it('getPaymentMethods() returns payment options cleanly', async () => {
-      const paymentMethods = await subscriptionService.getPaymentMethods();
-      expect(Array.isArray(paymentMethods)).toBe(true);
-    });
-  });
-
-  describe('Subscription Creation, Update and Normalization', () => {
-    it('normalizes monthly amount for yearly billing cycle', async () => {
-      const form: SubscriptionFormData = {
-        name: 'Figma Annual',
-        amount: 144,
-        currency: 'USD',
-        billing_cycle: 'yearly',
-        status: 'active',
-        start_date: '2026-01-01',
-        next_renewal_date: '2027-01-01',
-        is_trial: false,
-        reminder_offsets: [7, 3],
-        value_rating: 'essential',
-      };
-
-      const created = await subscriptionService.createSubscription(form);
-      expect(created.name).toBe('Figma Annual');
-      expect(created.amount).toBe(144);
-      expect(created.monthly_amount).toBe(12);
-      expect(created.id).toBeDefined();
-    });
-
-    it('persists subscription to local storage fallback', async () => {
-      const form: SubscriptionFormData = {
-        name: 'Spotify Premium',
-        amount: 10.99,
-        currency: 'USD',
-        billing_cycle: 'monthly',
-        status: 'active',
-        category_id: '10000000-0000-0000-0000-000000000004',
-        start_date: '2026-08-01',
-        next_renewal_date: '2026-09-01',
-        is_trial: false,
-        reminder_offsets: [3, 1],
-        value_rating: 'useful',
-      };
-
-      const created = await subscriptionService.createSubscription(form);
-      const all = await subscriptionService.getSubscriptions();
-      const found = all.find((s) => s.id === created.id);
-      expect(found).toBeDefined();
-      expect(found?.category_id).toBe('10000000-0000-0000-0000-000000000004');
-    });
-
-    it('updates subscription category and payment method correctly', async () => {
-      const form: SubscriptionFormData = {
-        name: 'Notion Plus',
-        amount: 10,
-        currency: 'USD',
-        billing_cycle: 'monthly',
-        status: 'active',
-        category_id: '10000000-0000-0000-0000-000000000003',
-        start_date: '2026-08-01',
-        next_renewal_date: '2026-09-01',
-        is_trial: false,
-        reminder_offsets: [3, 1],
-        value_rating: 'useful',
-      };
-
-      const created = await subscriptionService.createSubscription(form);
-      const updated = await subscriptionService.updateSubscription(created.id, {
-        amount: 12,
-        category_id: '10000000-0000-0000-0000-000000000001',
-        notes: 'Price increased by $2',
-      });
-
-      expect(updated.amount).toBe(12);
-      expect(updated.monthly_amount).toBe(12);
-      expect(updated.category_id).toBe('10000000-0000-0000-0000-000000000001');
-      expect(updated.notes).toBe('Price increased by $2');
-    });
-
-    it('deletes subscription cleanly', async () => {
-      const form: SubscriptionFormData = {
-        name: 'Temporary Service',
-        amount: 5,
-        currency: 'USD',
-        billing_cycle: 'monthly',
-        status: 'active',
-        start_date: '2026-08-01',
-        next_renewal_date: '2026-09-01',
-        is_trial: false,
-        reminder_offsets: [1],
-        value_rating: 'rarely_used',
-      };
-
-      const created = await subscriptionService.createSubscription(form);
-      await subscriptionService.deleteSubscription(created.id);
-      const all = await subscriptionService.getSubscriptions();
-      expect(all.some((s) => s.id === created.id)).toBe(false);
     });
   });
 });

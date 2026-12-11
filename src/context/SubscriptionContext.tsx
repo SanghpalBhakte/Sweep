@@ -11,7 +11,7 @@ import {
   SubscriptionFilters,
   SubscriptionFormData,
 } from '../lib/types';
-import { subscriptionService } from '../lib/services/subscriptionService';
+import { storeFor, type SubscriptionStore } from '../lib/subscriptions/store';
 import { calculateDashboardStats } from '../lib/utils/analytics';
 import { DEFAULT_OFFLINE_RATES, exchangeRateService } from '../lib/services/exchangeRateService';
 import { useAuth } from './AuthContext';
@@ -29,14 +29,12 @@ interface SubscriptionContextType {
   setFilters: React.Dispatch<React.SetStateAction<SubscriptionFilters>>;
   addSubscription: (data: SubscriptionFormData) => Promise<Subscription>;
   addCategory: (data: { name: string; slug?: string; color?: string; icon?: string }) => Promise<Category>;
-  updateCategory: (id: string, data: Partial<{ name: string; slug: string; color: string; icon: string }>) => Promise<Category>;
   addPaymentMethod: (data: { name: string; type: string; last4?: string | null; color?: string | null; is_default?: boolean }) => Promise<PaymentMethod>;
   updateSubscription: (id: string, data: Partial<SubscriptionFormData>) => Promise<Subscription>;
   deleteSubscription: (id: string) => Promise<void>;
   toggleStatus: (id: string, currentStatus: string) => Promise<void>;
   updateProfile: (updates: Partial<Profile>) => Promise<void>;
   populateStarterTemplates: () => Promise<void>;
-  resetToSampleData: () => Promise<void>;
   clearAllData: () => Promise<void>;
   refreshExchangeRates: (force?: boolean) => Promise<void>;
   refresh: () => Promise<void>;
@@ -45,7 +43,14 @@ interface SubscriptionContextType {
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, isLoading: authLoading } = useAuth();
+  const userId = user?.id;
+  // Chosen once per sign-in: the Guest store, or this person's account store.
+  // Keyed on the id alone, so a refreshed sign-in token doesn't reload everything.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const store = useMemo<SubscriptionStore | null>(() => (authLoading ? null : storeFor(user)), [authLoading, userId]);
+  const storeRef = useRef(store);
+  storeRef.current = store;
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
@@ -80,7 +85,8 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     }
   }, []);
 
-  const loadAll = useCallback(async (isInitial = false) => {
+  const loadAll = useCallback(async () => {
+    if (!store) return;
     // If a load request is already in flight, reuse it
     if (inFlightLoadRef.current) {
       return inFlightLoadRef.current;
@@ -89,12 +95,14 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     const loadPromise = (async () => {
       try {
         const [subs, cats, pms, prof, rates] = await Promise.all([
-          subscriptionService.getSubscriptions(),
-          subscriptionService.getCategories(),
-          subscriptionService.getPaymentMethods(),
-          subscriptionService.getProfile(),
+          store.subscriptions(),
+          store.categories(),
+          store.paymentMethods(),
+          store.profile(),
           exchangeRateService.getExchangeRates(),
         ]);
+        // Signed in or out while this was loading: the new store's load wins
+        if (storeRef.current !== store) return;
         setSubscriptions(subs);
         setCategories(cats);
         setPaymentMethods(pms);
@@ -103,43 +111,26 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       } catch (err) {
         console.error('Error loading subscription data:', err);
       } finally {
-        setIsLoading(false);
-        inFlightLoadRef.current = null;
+        if (storeRef.current === store) {
+          setIsLoading(false);
+          inFlightLoadRef.current = null;
+        }
       }
     })();
 
     inFlightLoadRef.current = loadPromise;
     return loadPromise;
-  }, []);
-
-  const userId = user?.id;
+  }, [store]);
 
   useEffect(() => {
-    // Reset state when switching user accounts
+    if (!store) return;
+    // A new store (signed in or out): drop the old one's load and show this one's device copy first
     inFlightLoadRef.current = null;
-    if (userId) {
-      setIsLoading(true);
-    }
+    const cached = store.cachedSubscriptions();
+    setSubscriptions(Array.isArray(cached) ? cached : []);
+    setIsLoading(!(Array.isArray(cached) && cached.length > 0));
 
-    // Seed from local storage cache only when offline / initial guest mode
-    if (!userId) {
-      try {
-        const cachedSubs =
-          localStorage.getItem('sweep_subscriptions_v1') ||
-          localStorage.getItem('sift_subscriptions_v1');
-        if (cachedSubs) {
-          const parsed = JSON.parse(cachedSubs);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setSubscriptions(parsed);
-            setIsLoading(false);
-          }
-        }
-      } catch {
-        // Continue with regular fetch
-      }
-    }
-
-    loadAll(true);
+    loadAll();
 
     // Background reconnect sync for exchange rates
     const cleanup = exchangeRateService.initReconnectSync((updatedRates) => {
@@ -147,11 +138,16 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     });
 
     return () => cleanup();
-  }, [loadAll, userId]);
+  }, [loadAll, store]);
+
+  const requireStore = (): SubscriptionStore => {
+    if (!store) throw new Error('Still checking your sign-in. Try again in a moment.');
+    return store;
+  };
 
   // Optimistic Add
   const addSubscription = async (data: SubscriptionFormData): Promise<Subscription> => {
-    const created = await subscriptionService.createSubscription(data);
+    const created = await requireStore().addSubscription(data);
     setSubscriptions((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
     // Revalidate with fresh query
     inFlightLoadRef.current = null;
@@ -165,22 +161,11 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     color?: string;
     icon?: string;
   }): Promise<Category> => {
-    const created = await subscriptionService.createCategory(data);
+    const created = await requireStore().addCategory(data);
     setCategories((prev) => [...prev.filter((c) => c.id !== created.id), created]);
     inFlightLoadRef.current = null;
     loadAll();
     return created;
-  };
-
-  const updateCategory = async (
-    id: string,
-    data: Partial<{ name: string; slug: string; color: string; icon: string }>
-  ): Promise<Category> => {
-    const updated = await subscriptionService.updateCategory(id, data);
-    setCategories((prev) => prev.map((c) => (c.id === id ? updated : c)));
-    inFlightLoadRef.current = null;
-    loadAll();
-    return updated;
   };
 
   const addPaymentMethod = async (data: {
@@ -190,7 +175,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     color?: string | null;
     is_default?: boolean;
   }): Promise<PaymentMethod> => {
-    const created = await subscriptionService.createPaymentMethod(data);
+    const created = await requireStore().addPaymentMethod(data);
     setPaymentMethods((prev) => [...prev.filter((p) => p.id !== created.id), created]);
     inFlightLoadRef.current = null;
     loadAll();
@@ -204,7 +189,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   ): Promise<Subscription> => {
     const previous = subscriptions;
     try {
-      const updated = await subscriptionService.updateSubscription(id, data);
+      const updated = await requireStore().updateSubscription(id, data);
       setSubscriptions((prev) => prev.map((s) => (s.id === id ? updated : s)));
       inFlightLoadRef.current = null;
       loadAll();
@@ -220,7 +205,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     const previous = subscriptions;
     setSubscriptions((prev) => prev.filter((s) => s.id !== id));
     try {
-      await subscriptionService.deleteSubscription(id);
+      await requireStore().deleteSubscription(id);
       inFlightLoadRef.current = null;
       loadAll();
     } catch (err) {
@@ -237,7 +222,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       prev.map((s) => (s.id === id ? { ...s, status: newStatus as Subscription['status'] } : s))
     );
     try {
-      await subscriptionService.updateSubscription(id, {
+      await requireStore().updateSubscription(id, {
         status: newStatus as Subscription['status'],
       });
       inFlightLoadRef.current = null;
@@ -249,22 +234,17 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   };
 
   const handleUpdateProfile = async (updates: Partial<Profile>): Promise<void> => {
-    const updated = await subscriptionService.updateProfile(updates);
+    const updated = await requireStore().updateProfile(updates);
     setProfile(updated);
   };
 
   const handlePopulateStarterTemplates = async (): Promise<void> => {
-    await subscriptionService.populateStarterTemplates();
-    await loadAll();
-  };
-
-  const handleResetToSampleData = async (): Promise<void> => {
-    subscriptionService.resetToSampleData();
+    await requireStore().addStarterSubscriptions();
     await loadAll();
   };
 
   const handleClearAllData = async (): Promise<void> => {
-    await subscriptionService.clearAllData();
+    await requireStore().clearAll();
     setSubscriptions([]);
     await loadAll();
   };
@@ -308,17 +288,15 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         setFilters,
         addSubscription,
         addCategory,
-        updateCategory,
         addPaymentMethod,
         updateSubscription,
         deleteSubscription,
         toggleStatus,
         updateProfile: handleUpdateProfile,
         populateStarterTemplates: handlePopulateStarterTemplates,
-        resetToSampleData: handleResetToSampleData,
         clearAllData: handleClearAllData,
         refreshExchangeRates: loadExchangeRates,
-        refresh: () => loadAll(false),
+        refresh: () => loadAll(),
       }}
     >
       {children}

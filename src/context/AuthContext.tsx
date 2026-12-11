@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { browserStorage, forgetAccountCache } from '@/lib/subscriptions/store';
 import { useRouter, usePathname } from 'next/navigation';
 
 interface AuthContextType {
@@ -290,20 +291,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.removeItem('sweep_subscriptions_v1');
-        localStorage.removeItem('sift_subscriptions_v1');
-        localStorage.removeItem('sweep_categories_v1');
-        localStorage.removeItem('sift_categories_v1');
-        localStorage.removeItem('sweep_payment_methods_v1');
-        localStorage.removeItem('sift_payment_methods_v1');
-        localStorage.removeItem('sweep_profile_v1');
-        localStorage.removeItem('sift_profile_v1');
-      } catch {
-        // Ignore localStorage errors
-      }
-    }
+    // This account's copy on the device goes; Guest data in the same browser stays.
+    if (user) forgetAccountCache(user.id, browserStorage);
 
     setUser(null);
     setSession(null);
