@@ -244,7 +244,7 @@ export function CandidateReviewCard({
                 <option value="essential">Essential</option>
                 <option value="useful">Useful</option>
                 <option value="rarely_used">Rarely used</option>
-                <option value="cancel_candidate">Cancel candidate</option>
+                <option value="cancel_candidate">Planning to cancel</option>
               </select>
             </div>
           </div>

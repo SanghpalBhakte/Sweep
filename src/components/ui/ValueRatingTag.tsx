@@ -30,7 +30,7 @@ export function ValueRatingTag({ rating, size = 'sm' }: { rating: ValueRating; s
       return (
         <Badge variant="danger" size={size}>
           <Scissors className="w-3 h-3" />
-          Cancel candidate
+          Planning to cancel
         </Badge>
       );
     default:

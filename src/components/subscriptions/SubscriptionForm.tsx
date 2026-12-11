@@ -993,7 +993,7 @@ export function SubscriptionForm({
                 <option value="essential">Essential (use it all the time)</option>
                 <option value="useful">Useful (use it often)</option>
                 <option value="rarely_used">Rarely used (hardly use it)</option>
-                <option value="cancel_candidate">Cancel candidate (planning to cancel)</option>
+                <option value="cancel_candidate">Planning to cancel</option>
               </Select>
 
               <Input

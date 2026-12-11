@@ -292,9 +292,9 @@ export default function InsightsPage() {
               <div className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-danger mt-1.5 shrink-0" />
                 <p>
-                  <strong className="text-danger">Marked to cancel:</strong> You marked{' '}
-                  {stats.cancelCandidateCount} subscription{stats.cancelCandidateCount === 1 ? '' : 's'} to cancel.
-                  Cancelling {stats.cancelCandidateCount === 1 ? 'it' : 'them'} saves{' '}
+                  <strong className="text-danger">Planning to cancel:</strong> You are planning to cancel{' '}
+                  {stats.cancelCandidateCount} subscription{stats.cancelCandidateCount === 1 ? '' : 's'}.
+                  If you cancel {stats.cancelCandidateCount === 1 ? 'it' : 'them'}, you&apos;d save{' '}
                   <strong className="text-foreground font-mono">
                     {formatMoney(stats.potentialMonthlySavings, currency)}/mo
                   </strong>{' '}

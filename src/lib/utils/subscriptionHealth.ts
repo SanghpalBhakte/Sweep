@@ -147,7 +147,7 @@ export function generateSubscriptionHealthActions(
     });
 
   // ---------------------------------------------------------------------------
-  // 2. SIGNAL: Cancel Candidates (User-flagged for removal)
+  // 2. SIGNAL: Planning to cancel (the person's own rating)
   // ---------------------------------------------------------------------------
   activeSubs
     .filter((s) => s.value_rating === 'cancel_candidate')
@@ -159,13 +159,13 @@ export function generateSubscriptionHealthActions(
         id: `health-cancel-${sub.id}`,
         type: 'cancel_candidate',
         severity: 'urgent',
-        title: `Ready to cancel: ${sub.name}`,
+        title: `Planning to cancel: ${sub.name}`,
         subtitle: `Incurring ${formatCurrency(sub.amount, sub.currency)}/${sub.billing_cycle} without active utility`,
-        whyExplanation: `Marked as "Cancel Candidate" by you during your ledger value review.`,
-        heuristicRule: 'Your declaration: Value Rating = "Cancel Candidate"',
+        whyExplanation: `You rated it "Planning to cancel".`,
+        heuristicRule: 'Your rating: "Planning to cancel"',
         impactAmount: convertedMonthly,
         impactCurrency: targetCurrency,
-        impactLabel: `Save ${formatCurrency(convertedMonthly, targetCurrency)}/mo`,
+        impactLabel: `Could save ${formatCurrency(convertedMonthly, targetCurrency)}/mo`,
         impactType: 'savings',
         subscriptionId: sub.id,
         subscriptionName: sub.name,
@@ -459,7 +459,7 @@ export function generateSubscriptionHealthActions(
 
   if (urgentCount > 0) {
     statusLabel = 'Action Required';
-    statusDescription = `${urgentCount} urgent item${urgentCount === 1 ? '' : 's'} require${urgentCount === 1 ? 's' : ''} your decision (trial conversion or cancel candidate).`;
+    statusDescription = `${urgentCount} urgent item${urgentCount === 1 ? '' : 's'} require${urgentCount === 1 ? 's' : ''} your decision (a trial ending or a plan you are planning to cancel).`;
   } else if (warningCount > 0) {
     statusLabel = 'Review Recommended';
     statusDescription = `${warningCount} renewal or underutilized service${warningCount === 1 ? '' : 's'} due for a quick check.`;

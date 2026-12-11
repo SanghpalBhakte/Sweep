@@ -45,7 +45,7 @@ export function ValueRatingAnalysis({
         </div>
         {cancelCandidate && cancelCandidate.totalMonthly > 0 ? (
           <span className="text-xs text-danger font-medium font-mono">
-            Save up to {formatMoney(cancelCandidate.totalMonthly, currency)}/mo
+            Could save up to {formatMoney(cancelCandidate.totalMonthly, currency)}/mo
           </span>
         ) : null}
       </CardHeader>
@@ -61,7 +61,7 @@ export function ValueRatingAnalysis({
             href="/subscriptions?tab=kill"
             className="inline-flex items-center min-h-[44px] text-xs font-semibold text-danger underline underline-offset-4"
           >
-            See your kill list and what you save in a year
+            See what you could cancel and save in a year
           </Link>
         ) : null}
 

@@ -88,7 +88,7 @@ export function SubscriptionCard({ subscription, onToggleStatus }: SubscriptionC
   if (subscription.is_trial && isActive) notes.push({ text: 'Free trial' });
   if (hasUnreviewedPriceHike) notes.push({ text: 'Price went up', tone: 'warning' });
   if (subscription.value_rating === 'cancel_candidate' && isActive) {
-    notes.push({ text: 'Marked to cancel' });
+    notes.push({ text: 'Planning to cancel' });
   }
   if (subscription.shares?.length && isActive) {
     const owed = shareSummary(subscription).stillOwed;

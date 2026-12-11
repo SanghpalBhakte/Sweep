@@ -286,7 +286,7 @@ export function calculateValueRatingBreakdown(
     { rating: 'essential', label: 'Essential' },
     { rating: 'useful', label: 'Useful' },
     { rating: 'rarely_used', label: 'Rarely Used' },
-    { rating: 'cancel_candidate', label: 'Cancel Candidates' },
+    { rating: 'cancel_candidate', label: 'Planning to cancel' },
   ];
 
   return ratings.map((r) => {
@@ -305,8 +305,8 @@ export function calculateValueRatingBreakdown(
   });
 }
 
-/** Active subs you rated "Rarely used" or "Cancel". */
-export function getKillList(subscriptions: Subscription[]): Subscription[] {
+/** Could cancel: active subs you rated "Rarely used" or "Planning to cancel". */
+export function getCouldCancel(subscriptions: Subscription[]): Subscription[] {
   return subscriptions.filter(
     (s) =>
       s.status === 'active' &&
@@ -315,14 +315,14 @@ export function getKillList(subscriptions: Subscription[]): Subscription[] {
 }
 
 /**
- * What you save in a year if every sub on the kill list is cancelled, in the display currency.
+ * What you would save in a year if every sub you could cancel is cancelled, in the display currency.
  * For split subs only your own part counts, since friends pay the rest.
  */
-export function calculateKillListYearlySavings(
+export function calculateCouldCancelYearlySavings(
   subscriptions: Subscription[],
   targetCurrency: string = 'USD',
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): number {
-  const yearly = totalMonthly(getKillList(subscriptions), { currency: targetCurrency, rates }) * 12;
+  const yearly = totalMonthly(getCouldCancel(subscriptions), { currency: targetCurrency, rates }) * 12;
   return yearly;
 }

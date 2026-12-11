@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { format, addDays } from 'date-fns';
-import { calculateKillListYearlySavings, calculateUpcoming30DayCharges, getKillList } from './analytics';
+import { calculateCouldCancelYearlySavings, calculateUpcoming30DayCharges, getCouldCancel } from './analytics';
 import type { Subscription } from '../types';
 
 const day = (n: number) => format(addDays(new Date(), n), 'yyyy-MM-dd');
@@ -37,7 +37,7 @@ describe('calculateUpcoming30DayCharges', () => {
   });
 });
 
-describe('kill list', () => {
+describe('could cancel', () => {
   const subs = [
     sub({ name: 'a', value_rating: 'rarely_used', amount: 149 }),
     sub({ name: 'b', value_rating: 'cancel_candidate', amount: 599, billing_cycle: 'quarterly' }),
@@ -46,15 +46,15 @@ describe('kill list', () => {
   ];
 
   it('has active rarely used and cancel subs only', () => {
-    expect(getKillList(subs).map((s) => s.name)).toEqual(['a', 'b']);
+    expect(getCouldCancel(subs).map((s) => s.name)).toEqual(['a', 'b']);
   });
 
   it('adds up a year of each', () => {
-    expect(calculateKillListYearlySavings(subs, 'INR')).toBe(149 * 12 + 599 * 4);
+    expect(calculateCouldCancelYearlySavings(subs, 'INR')).toBe(149 * 12 + 599 * 4);
   });
 
   it('counts only your part of a split sub', () => {
     const split = sub({ name: 's', value_rating: 'rarely_used', amount: 139, shares: [{ name: 'Rahul', amount: 70 }] });
-    expect(calculateKillListYearlySavings([split], 'INR')).toBe(69 * 12);
+    expect(calculateCouldCancelYearlySavings([split], 'INR')).toBe(69 * 12);
   });
 });

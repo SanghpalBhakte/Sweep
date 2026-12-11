@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { addDays, format } from 'date-fns';
+import { addDays, format, parseISO } from 'date-fns';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import { InstallCard } from '@/components/pwa/InstallCard';
@@ -181,6 +181,51 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
   );
 }
 
+/** When a trial ends: its own end date, or the first charge when none was saved. */
+function trialEndDate(sub: Subscription): string {
+  return sub.trial_end_date || sub.next_renewal_date;
+}
+
+// A free trial ending soon: when it ends, what it then costs, and where to review it.
+function TrialReviewRow({ sub, displayCurrency, view }: { sub: Subscription; displayCurrency: string; view: CostView }) {
+  const ends = trialEndDate(sub);
+  const days = getDaysUntil(ends);
+  const billCurrency = sub.currency || displayCurrency;
+  const converted = billCurrency.toUpperCase() !== displayCurrency.toUpperCase();
+  const cycle = formatCycle(sub.billing_cycle, sub.custom_interval_days);
+  return (
+    <li className="py-2">
+      <div className="flex items-start gap-2.5 text-sm">
+        <span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full shrink-0 bg-danger" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-foreground truncate">{sub.name}</p>
+          <p className="text-xs text-muted-foreground">
+            Trial ends {format(parseISO(ends), 'EEE d MMM')}
+            {days === 0 ? ' (today)' : days === 1 ? ' (tomorrow)' : ` (in ${days} days)`}
+          </p>
+          <p className="text-xs text-muted-foreground font-mono">
+            {sub.amount > 0 ? (
+              <>
+                then {formatCurrency(sub.amount, billCurrency)}
+                {cycle}
+                {converted ? ` (≈ ${formatMoney(chargeAmount(sub, view), displayCurrency)})` : ''}
+              </>
+            ) : (
+              'First charge unknown'
+            )}
+          </p>
+        </div>
+        <Link
+          href={`/subscriptions/${sub.id}/edit`}
+          className="shrink-0 inline-flex items-center min-h-[44px] text-xs font-semibold text-foreground underline underline-offset-4"
+        >
+          Review trial
+        </Link>
+      </div>
+    </li>
+  );
+}
+
 export function DashboardClient() {
   const { subscriptions, stats, displayCurrency, exchangeRates, isLoading } = useSubscriptions();
   const { user } = useAuth();
@@ -248,10 +293,14 @@ export function DashboardClient() {
 
   const overdueGroup = groups.find((g) => g.key === 'overdue');
   const weekGroup = groups.find((g) => g.key === 'week');
-  const trialsEnding = activeSubscriptions.filter((s) => {
-    const d = getDaysUntil(s.next_renewal_date);
-    return s.is_trial && d >= 0 && d <= 7;
-  }).length;
+  // Free trials ending in the next 7 days, soonest first, each with its own Review trial row
+  const trialsEndingSubs = activeSubscriptions
+    .filter((s) => {
+      const d = getDaysUntil(trialEndDate(s));
+      return s.is_trial && d >= 0 && d <= 7;
+    })
+    .sort((a, b) => getDaysUntil(trialEndDate(a)) - getDaysUntil(trialEndDate(b)));
+  const trialsEnding = trialsEndingSubs.length;
 
   // Each active subscription's cost per month, in the display currency
   const monthlyCosts = useMemo(
@@ -320,14 +369,11 @@ export function DashboardClient() {
     overdueGroup
       ? { key: 'overdue', tone: 'danger', text: `${overdueGroup.items.length} overdue payment${overdueGroup.items.length === 1 ? '' : 's'}`, href: '/subscriptions' }
       : null,
-    trialsEnding > 0
-      ? { key: 'trials', tone: 'danger', text: `${trialsEnding} free trial${trialsEnding === 1 ? '' : 's'} ending this week`, href: '/subscriptions' }
-      : null,
     priceHikes > 0
       ? { key: 'hikes', tone: 'warning', text: `${priceHikes} price increase${priceHikes === 1 ? '' : 's'} to review`, href: '/insights' }
       : null,
     stats.cancelCandidateCount > 0
-      ? { key: 'cancel', tone: 'muted', text: `${stats.cancelCandidateCount} marked to cancel`, href: '/insights' }
+      ? { key: 'cancel', tone: 'muted', text: `${stats.cancelCandidateCount} planning to cancel`, href: '/subscriptions?tab=kill' }
       : null,
   ].filter(Boolean) as { key: string; tone: 'danger' | 'warning' | 'muted'; text: string; href: string }[];
 
@@ -362,6 +408,44 @@ export function DashboardClient() {
       </>
     );
   }
+
+  // Shown in the side column on wider screens and under the statement on phones
+  const needsALook = (
+          <SidePanel title="Needs a look">
+            {isLoading ? (
+              <PanelSkeleton rows={2} />
+            ) : attention.length > 0 || trialsEnding > 0 ? (
+              <ul className="-my-1">
+                {trialsEndingSubs.map((sub) => (
+                  <TrialReviewRow key={sub.id} sub={sub} displayCurrency={targetCurrency} view={view} />
+                ))}
+                {attention.map((item) => (
+                  <li key={item.key}>
+                    <Link
+                      href={item.href}
+                      className="group flex items-center gap-2.5 min-h-[40px] text-sm hover:text-foreground transition-colors"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'w-2 h-2 rounded-full shrink-0',
+                          item.tone === 'danger' ? 'bg-danger' : item.tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground'
+                        )}
+                      />
+                      <span className="flex-1">{item.text}</span>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+                All clear. Nothing overdue or ending soon.
+              </p>
+            )}
+          </SidePanel>
+  );
 
   return (
     <div className="animate-in fade-in duration-150">
@@ -559,7 +643,7 @@ export function DashboardClient() {
                     href="/subscriptions"
                     className="flex items-baseline py-3 hover:bg-foreground/[0.04] transition-colors"
                   >
-                    <span className="font-mono text-[13px]">Marked to cancel</span>
+                    <span className="font-mono text-[13px]">Planning to cancel</span>
                     <i aria-hidden="true" className="leader" />
                     <span className="font-mono text-sm font-semibold tabular-nums">
                       {stats.cancelCandidateCount}
@@ -585,6 +669,8 @@ export function DashboardClient() {
             </Link>
           </section>
         </div>
+
+        <div className="md:hidden">{needsALook}</div>
 
         {/* ─── Side column: where the money goes ───────────────────── */}
         <aside className="hidden md:grid md:grid-cols-2 lg:grid-cols-1 gap-4 lg:col-span-5 lg:sticky lg:top-20 items-start">
@@ -616,37 +702,7 @@ export function DashboardClient() {
             )}
           </SidePanel>
 
-          <SidePanel title="Needs a look">
-            {isLoading ? (
-              <PanelSkeleton rows={2} />
-            ) : attention.length > 0 ? (
-              <ul className="-my-1">
-                {attention.map((item) => (
-                  <li key={item.key}>
-                    <Link
-                      href={item.href}
-                      className="group flex items-center gap-2.5 min-h-[40px] text-sm hover:text-foreground transition-colors"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'w-2 h-2 rounded-full shrink-0',
-                          item.tone === 'danger' ? 'bg-danger' : item.tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground'
-                        )}
-                      />
-                      <span className="flex-1">{item.text}</span>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
-                <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
-                All clear. Nothing overdue or ending soon.
-              </p>
-            )}
-          </SidePanel>
+          {needsALook}
 
           <SidePanel title="Biggest costs" href="/subscriptions" linkLabel="All">
             {isLoading ? (

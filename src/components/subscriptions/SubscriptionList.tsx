@@ -7,7 +7,7 @@ import { Button, ButtonLink } from '../ui/Button';
 import { Search, Plus, Layers, Sparkles, UploadCloud, RotateCcw } from 'lucide-react';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { cn } from '@/lib/utils/cn';
-import { calculateKillListYearlySavings, getKillList } from '@/lib/utils/analytics';
+import { calculateCouldCancelYearlySavings, getCouldCancel } from '@/lib/utils/analytics';
 import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 
 interface SubscriptionListProps {
@@ -149,7 +149,7 @@ export function SubscriptionList({
     { id: 'all', label: 'All', count: subscriptions.length },
     { id: 'active', label: 'Active', count: subscriptions.filter((s) => s.status === 'active').length },
     { id: 'trials', label: 'Trials', count: subscriptions.filter((s) => s.is_trial && s.status === 'active').length },
-    { id: 'kill', label: 'Kill list', count: getKillList(subscriptions).length },
+    { id: 'kill', label: 'Could cancel', count: getCouldCancel(subscriptions).length },
     { id: 'paused', label: 'Paused', count: subscriptions.filter((s) => s.status === 'paused').length },
   ];
 
@@ -229,13 +229,13 @@ export function SubscriptionList({
 
         {activeTab === 'kill' && sorted.length > 0 ? (
           <p className="mx-[var(--ledger-pad)] mb-2 text-sm">
-            Cancel {sorted.length === 1 ? 'this one' : `these ${sorted.length}`} and save{' '}
+            If you cancel {sorted.length === 1 ? 'this one' : `these ${sorted.length}`}, you&apos;d save{' '}
             <b className="font-mono text-danger">
-              {formatMoney(calculateKillListYearlySavings(sorted, displayCurrency, exchangeRates.rates), displayCurrency)}
+              {formatMoney(calculateCouldCancelYearlySavings(sorted, displayCurrency, exchangeRates.rates), displayCurrency)}
             </b>{' '}
             a year.
             <span className="block text-xs text-muted-foreground">
-              Subs you rated Rarely used or Cancel. Change the rating in Edit.
+              Subscriptions you rated Rarely used or Planning to cancel. Change the rating in Edit.
             </span>
           </p>
         ) : null}
