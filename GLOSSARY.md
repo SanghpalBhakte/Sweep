@@ -29,3 +29,15 @@ _Avoid_: "notification" for a Reminder (a notification is only the push Channel'
 **Display currency**: the currency a person sees totals in (`currency_preference`). A subscription with no saved currency is treated as already being in it.
 
 _Avoid_: "run-rate", "normalized amount" for Monthly cost.
+
+## Statement import
+
+**Statement import**: reading a bank or card statement (CSV, Excel or PDF) in the browser and suggesting the subscriptions in it. Files are never uploaded. The whole pipeline sits in `src/lib/import/statement.ts`; the import page only holds screen state.
+
+**Batch**: the rows of one account or card from a statement (or the whole file when it holds one account), with the column mapping suggested for them. A file that mixes cards is imported one batch at a time.
+
+**Format memory**: the statement layouts a person has confirmed before (columns and bank name), so the next file from the same bank skips the mapping step. Kept in localStorage (`browserFormatMemory`); tests use `inMemoryFormatMemory`.
+
+**Candidate**: a recurring payment found in a statement that looks like a subscription. One already in the person's list is still shown but left unticked, so it is never added twice.
+
+_Avoid_: "saved mapping" or "statement mapping memory" for Format memory.

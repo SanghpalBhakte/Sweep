@@ -6,24 +6,19 @@ import { useRouter } from 'next/navigation';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { CsvColumnMapping, NormalizedTransaction, RecurringCandidate } from '@/lib/types';
 import {
-  parseRawCsv,
-  autoDetectColumnMapping,
-  normalizeTransactions,
-} from '@/lib/utils/csvParser';
-import {
-  findSavedMapping,
-  saveConfirmedMapping,
-  detectBankSource,
-  saveCustomBankRule,
-} from '@/lib/utils/statementMappingMemory';
-import {
-  detectMultiAccountGroups,
-  AccountGroup,
-} from '@/lib/utils/multiAccountDetector';
-import { parsePdfStatement } from '@/lib/utils/pdfParser';
-import { detectRecurringCandidates, isAlreadyTracked } from '@/lib/utils/recurringDetector';
-import { rollForwardRenewalDate } from '@/lib/utils/dates';
-import { parseStatementDate } from '@/lib/utils/statementParsing';
+  ALL_ACCOUNTS,
+  StatementBatch,
+  StatementTable,
+  UNKNOWN_BANK,
+  confirmMapping,
+  findCandidates,
+  isTracked,
+  openCsvStatement,
+  readPdfStatement,
+  startBatch,
+  toNewSubscription,
+} from '@/lib/import/statement';
+import { browserFormatMemory } from '@/lib/import/memory';
 import { monthlyCost } from '@/lib/subscriptions/cost';
 import dynamic from 'next/dynamic';
 import { StatementDropzone } from '@/components/import/CsvDropzone';
@@ -72,23 +67,14 @@ export default function StatementImportPage() {
   const [step, setStep] = useState<ImportStep>('upload');
   const [fileName, setFileName] = useState<string>('');
   const [fileType, setFileType] = useState<'csv' | 'pdf'>('csv');
-  const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
-  const [csvRows, setCsvRows] = useState<Record<string, string>[]>([]);
-  const [filteredCsvRows, setFilteredCsvRows] = useState<Record<string, string>[]>([]);
-  
+  const [table, setTable] = useState<StatementTable | null>(null);
+  const [batch, setBatch] = useState<StatementBatch | null>(null);
+
   // Multi-account split-batch session state
-  const [accountColumn, setAccountColumn] = useState<string | null>(null);
-  const [accountGroups, setAccountGroups] = useState<AccountGroup[]>([]);
-  const [selectedGroupKey, setSelectedGroupKey] = useState<string | 'ALL'>('ALL');
+  const [selectedGroupKey, setSelectedGroupKey] = useState<string>(ALL_ACCOUNTS);
   const [completedGroupKeys, setCompletedGroupKeys] = useState<string[]>([]);
   const [groupCurrencies, setGroupCurrencies] = useState<Record<string, string>>({});
   const [sessionImportedTotal, setSessionImportedTotal] = useState(0);
-
-  const [columnMapping, setColumnMapping] = useState<CsvColumnMapping>({
-    dateColumn: '',
-    descriptionColumn: '',
-    amountColumn: '',
-  });
 
   const [normalizedTransactions, setNormalizedTransactions] = useState<NormalizedTransaction[]>([]);
   const [candidates, setCandidates] = useState<RecurringCandidate[]>([]);
@@ -97,17 +83,25 @@ export default function StatementImportPage() {
   const [isImporting, setIsImporting] = useState(false);
   const [importedBatchCount, setImportedBatchCount] = useState(0);
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>('all');
-  const [isRememberedFormat, setIsRememberedFormat] = useState(false);
-  const [bankName, setBankName] = useState('Custom Statement Format');
   const [importPaymentMethodId, setImportPaymentMethodId] = useState('');
   const [isAddPmModalOpen, setIsAddPmModalOpen] = useState(false);
   const [pdfNeedsPassword, setPdfNeedsPassword] = useState(false);
   const [pdfPassword, setPdfPassword] = useState('');
   const [pendingPdfFile, setPendingPdfFile] = useState<File | null>(null);
 
+  // What the screens below read from the statement
+  const csvHeaders = table?.headers ?? [];
+  const csvRows = table?.rows ?? [];
+  const accountColumn = table?.accountColumn ?? null;
+  const accountGroups = table?.accounts ?? [];
+  const filteredCsvRows = batch?.rows ?? [];
+  const columnMapping: CsvColumnMapping = batch?.mapping ?? { dateColumn: '', descriptionColumn: '', amountColumn: '' };
+  const bankName = batch?.bankName ?? UNKNOWN_BANK;
+  const isRememberedFormat = batch?.remembered ?? false;
+
   const profileCurrency = profile?.currency_preference || 'USD';
   const activeBatchCurrency =
-    selectedGroupKey !== 'ALL'
+    selectedGroupKey !== ALL_ACCOUNTS
       ? groupCurrencies[selectedGroupKey] || profileCurrency
       : profileCurrency;
 
@@ -123,85 +117,52 @@ export default function StatementImportPage() {
     ? `Statement ${currentBatchNum} of ${totalBatchNum}`
     : 'Compared with what you already track';
 
-  // Things already in the list are shown but left unticked, so they are never added twice
   const trackedNames = subscriptions.map((s) => s.name);
-  const untickTracked = (list: RecurringCandidate[]) =>
-    list.map((c) => (isAlreadyTracked(c.merchantName, trackedNames) ? { ...c, selected: false } : c));
+
+  const showCandidates = (transactions: NormalizedTransaction[], currency: string) => {
+    setNormalizedTransactions(transactions);
+    setCandidates(findCandidates(transactions, { categories, currency, trackedNames }));
+    setStep('review');
+  };
 
   // Step 1A: CSV File Loaded
   const handleCsvLoaded = (csvContent: string, name: string) => {
     setUploadError(null);
     setFileName(name);
     setFileType('csv');
-    const { headers, rows } = parseRawCsv(csvContent);
-
-    // A statement has a few columns and at least some dates in it
-    const hasDates = rows.some((r) => Object.values(r).some((v) => parseStatementDate(v)));
-    if (headers.length < 3 || rows.length === 0 || !hasDates) {
-      setUploadError("This file doesn't look like a bank statement. Download the CSV from your bank's net banking and try again.");
+    const opened = openCsvStatement(csvContent, name, profileCurrency);
+    if (!opened.ok) {
+      setUploadError(opened.error);
       return;
     }
 
-    setCsvHeaders(headers);
-    setCsvRows(rows);
+    const next = opened.table;
+    setTable(next);
     setCompletedGroupKeys([]);
     setSessionImportedTotal(0);
 
-    // Check for multi-account CSV
-    const multiAccount = detectMultiAccountGroups(headers, rows, profileCurrency);
-    if (multiAccount.hasMultipleAccounts && multiAccount.groups.length > 1) {
-      setAccountColumn(multiAccount.accountColumn);
-      setAccountGroups(multiAccount.groups);
+    if (next.accounts.length > 1) {
       const currMap: Record<string, string> = {};
-      multiAccount.groups.forEach((g) => {
+      next.accounts.forEach((g) => {
         currMap[g.accountKey] = g.customCurrency || g.inferredCurrency || profileCurrency;
       });
       setGroupCurrencies(currMap);
-      setSelectedGroupKey(multiAccount.groups[0].accountKey);
-      setFilteredCsvRows(rows);
+      setSelectedGroupKey(next.accounts[0].accountKey);
       setStep('account_select');
       return;
     }
 
-    // Standard single-account flow
-    setFilteredCsvRows(rows);
-    const saved = findSavedMapping(headers, name);
-    if (saved) {
-      setColumnMapping(saved.mapping);
-      setBankName(saved.bankName);
-      setIsRememberedFormat(true);
-    } else {
-      const detectedMapping = autoDetectColumnMapping(headers);
-      const detectedBank = detectBankSource(headers, name);
-      setColumnMapping(detectedMapping);
-      setBankName(detectedBank);
-      setIsRememberedFormat(false);
-    }
+    setSelectedGroupKey(ALL_ACCOUNTS);
+    setBatch(startBatch(next, ALL_ACCOUNTS, browserFormatMemory));
     setStep('map');
   };
 
   // Step 1B: Account Group Selected
-  const startAccountBatch = (groupKey: string | 'ALL') => {
+  const startAccountBatch = (groupKey: string) => {
+    if (!table) return;
     setSelectedGroupKey(groupKey);
     setImportPaymentMethodId('');
-    let rowsToUse = csvRows;
-    if (groupKey !== 'ALL' && accountColumn) {
-      rowsToUse = csvRows.filter((r) => r[accountColumn] === groupKey);
-    }
-    setFilteredCsvRows(rowsToUse);
-
-    const saved = findSavedMapping(csvHeaders, fileName);
-    if (saved) {
-      setColumnMapping(saved.mapping);
-      setBankName(saved.bankName);
-      setIsRememberedFormat(true);
-    } else {
-      const detectedMapping = autoDetectColumnMapping(csvHeaders);
-      const detectedBank = detectBankSource(csvHeaders, fileName);
-      setColumnMapping(detectedMapping);
-      setBankName(detectedBank);
-      setIsRememberedFormat(false);
-    }
+    setBatch(startBatch(table, groupKey, browserFormatMemory));
     setStep('map');
   };
 
@@ -225,35 +186,16 @@ export default function StatementImportPage() {
     setIsProcessingPdf(true);
     setPendingPdfFile(file);
 
-    try {
-      const result = await parsePdfStatement(file, password);
-
-      if (result.needsPassword) {
-        setPdfNeedsPassword(true);
-        setUploadError(result.error || 'This PDF is password protected.');
-        return;
-      }
-
-      if (!result.success || result.transactions.length === 0) {
-        setUploadError(
-          result.error ||
-            'Could not extract transactions from this PDF. Please ensure it is a digital text statement rather than a scanned image.'
-        );
-        return;
-      }
-
-      setPdfPassword('');
-      setPendingPdfFile(null);
-      setNormalizedTransactions(result.transactions);
-
-      const detected = untickTracked(detectRecurringCandidates(result.transactions, categories, profileCurrency));
-      setCandidates(detected);
-      setStep('review');
-    } catch (err: any) {
-      setUploadError(err.message || 'Failed to process PDF statement.');
-    } finally {
-      setIsProcessingPdf(false);
+    const read = await readPdfStatement(file, password);
+    setIsProcessingPdf(false);
+    if (!read.ok) {
+      setPdfNeedsPassword(read.needsPassword);
+      setUploadError(read.error);
+      return;
     }
+    setPdfPassword('');
+    setPendingPdfFile(null);
+    showCandidates(read.transactions, profileCurrency);
   };
 
   const handlePdfPasswordSubmit = (e: React.FormEvent) => {
@@ -269,41 +211,21 @@ export default function StatementImportPage() {
     customBankName?: string,
     saveAsRule: boolean = false
   ) => {
-    setColumnMapping(confirmedMapping);
-    const finalBankName = customBankName || bankName || 'Custom Statement Format';
-    setBankName(finalBankName);
-
-    saveConfirmedMapping(csvHeaders, confirmedMapping, finalBankName, fileName);
-
-    if (saveAsRule && customBankName && customBankName !== 'Custom Statement Format') {
-      const keywords: string[] = [];
-      if (confirmedMapping.dateColumn) keywords.push(confirmedMapping.dateColumn);
-      if (confirmedMapping.descriptionColumn) keywords.push(confirmedMapping.descriptionColumn);
-      if (confirmedMapping.amountColumn) keywords.push(confirmedMapping.amountColumn);
-
-      saveCustomBankRule({
-        bankName: customBankName,
-        headerKeywords: keywords,
-        isEnabled: true,
-      });
-    }
-
-    const normalized = normalizeTransactions(
-      filteredCsvRows,
-      confirmedMapping
+    if (!table || !batch) return;
+    const result = confirmMapping(
+      table,
+      batch,
+      { mapping: confirmedMapping, bankName: customBankName, saveAsRule },
+      browserFormatMemory
     );
-    setNormalizedTransactions(normalized);
-    if (normalized.length === 0) {
-      setUploadError(
-        "Couldn't find any payments in this file. Check that the date and amount columns are picked right."
-      );
+    setBatch({ ...batch, mapping: confirmedMapping, bankName: customBankName || batch.bankName });
+    if (!result.ok) {
+      setNormalizedTransactions([]);
+      setUploadError(result.error);
       return;
     }
     setUploadError(null);
-
-    const detected = untickTracked(detectRecurringCandidates(normalized, categories, activeBatchCurrency));
-    setCandidates(detected);
-    setStep('review');
+    showCandidates(result.transactions, activeBatchCurrency);
   };
 
   // Step 3: Candidate Selection Controls
@@ -321,51 +243,30 @@ export default function StatementImportPage() {
 
   const handleSelectAll = (select: boolean) => {
     setCandidates((prev) =>
-      prev.map((c) => ({ ...c, selected: select && !isAlreadyTracked(c.merchantName, trackedNames) }))
+      prev.map((c) => ({ ...c, selected: select && !isTracked(c, trackedNames) }))
     );
   };
 
   // Step 4: Import Execution
   const handleExecuteImport = async () => {
-    const selected = candidates.filter((c) => c.selected && !isAlreadyTracked(c.merchantName, trackedNames));
+    const selected = candidates.filter((c) => c.selected && !isTracked(c, trackedNames));
     if (selected.length === 0) return;
 
     setIsImporting(true);
     try {
+      const options = {
+        reminderDays: profile?.default_reminder_days || DEFAULT_REMINDER_DAYS,
+        paymentMethodId: importPaymentMethodId || null,
+        today: new Date().toISOString().split('T')[0],
+      };
       for (const item of selected) {
-        // Next charge after the last one seen, in the plan's own cycle (yearly stays yearly),
-        // using the cycle the user may have changed on the review screen.
-        const nextDate = item.lastDate
-          ? rollForwardRenewalDate(
-              item.lastDate,
-              item.billingCycle,
-              item.billingCycle === 'custom' ? item.frequencyDays : undefined
-            )
-          : item.estimatedNextRenewal;
-
-        await addSubscription({
-          name: item.merchantName,
-          amount: item.amount,
-          currency: item.currency,
-          billing_cycle: item.billingCycle,
-          // Keep the real length of custom cycles (28-day prepaid, weekly)
-          custom_interval_days: item.billingCycle === 'custom' ? item.frequencyDays : undefined,
-          status: 'active',
-          category_id: item.suggestedCategoryId,
-          start_date: item.firstDate || new Date().toISOString().split('T')[0],
-          next_renewal_date: nextDate,
-          is_trial: false,
-          trial_end_date: null,
-          reminder_offsets: profile?.default_reminder_days || DEFAULT_REMINDER_DAYS,
-          value_rating: item.valueRating,
-          payment_method_id: importPaymentMethodId || null,
-        });
+        await addSubscription(toNewSubscription(item, options));
       }
 
       setImportedBatchCount(selected.length);
       setSessionImportedTotal((prev) => prev + selected.length);
 
-      if (selectedGroupKey !== 'ALL') {
+      if (selectedGroupKey !== ALL_ACCOUNTS) {
         setCompletedGroupKeys((prev) =>
           prev.includes(selectedGroupKey) ? prev : [...prev, selectedGroupKey]
         );
@@ -580,7 +481,7 @@ export default function StatementImportPage() {
                 <div className="text-xs text-muted-foreground mt-0.5">
                   Scanned {normalizedTransactions.length} statement transactions from{' '}
                   <span className="font-mono">{fileName}</span>
-                  {selectedGroupKey !== 'ALL' && accountColumn ? (
+                  {selectedGroupKey !== ALL_ACCOUNTS && accountColumn ? (
                     <span className="text-primary font-semibold ml-1">
                       (Account: {selectedGroupKey})
                     </span>
@@ -742,7 +643,7 @@ export default function StatementImportPage() {
           ) : (
             <div className="space-y-3">
               {filteredCandidates.map((candidate) => {
-                const existingMatch = subscriptions.find((s) => isAlreadyTracked(candidate.merchantName, [s.name]));
+                const existingMatch = subscriptions.find((s) => isTracked(candidate, [s.name]));
 
                 return (
                   <CandidateReviewCard
@@ -805,7 +706,7 @@ export default function StatementImportPage() {
             </h2>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               Added <strong>{importedBatchCount} subscription{importedBatchCount === 1 ? '' : 's'}</strong>{' '}
-              from {selectedGroupKey !== 'ALL' ? `account ${selectedGroupKey}` : 'your statement'}. You&apos;ll
+              from {selectedGroupKey !== ALL_ACCOUNTS ? `account ${selectedGroupKey}` : 'your statement'}. You&apos;ll
               get a reminder before each one renews.
             </p>
             <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
@@ -824,7 +725,7 @@ export default function StatementImportPage() {
           </div>
 
           {/* Consecutive Multi-Account Batch Next Action */}
-          {accountGroups.length > 1 && remainingGroups.length > 0 && selectedGroupKey !== 'ALL' ? (
+          {accountGroups.length > 1 && remainingGroups.length > 0 && selectedGroupKey !== ALL_ACCOUNTS ? (
             <div className="p-4 rounded-xl border border-primary/20 bg-primary/5 space-y-3 text-left">
               <div className="flex items-center gap-2">
                 <Layers className="w-4 h-4 text-primary" />
