@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseStatementDate, parseMoney, detectDateOrder } from './statementParsing';
-import { autoDetectColumnMapping } from './csvParser';
+import { autoDetectColumnMapping, cleanMerchantDescription } from './csvParser';
 import { normalizeMerchantDescriptor } from './merchantMatcher';
 
 describe('parseStatementDate', () => {
@@ -63,6 +63,16 @@ describe('autoDetectColumnMapping', () => {
 });
 
 describe('merchant names', () => {
+  it.each([
+    ['UPI/DR/429812345678/NETFLIX/ICIC/netflixupi@icici/Payment', 'Netflix'],
+    ['NACH DR SPOTIFY INDIA 12345678', 'Spotify'],
+    ['ECS/GOOGLE PLAY/987654', 'Google Play'],
+    ['ACH D- TP ACH YOUTUBE PREMIUM-YT88234', 'YouTube Premium'],
+    ['POS 4591XXXXXX1234 AMAZON PRIME MUMBAI', 'Amazon Prime'],
+    ['UPI/DR/429812345678/PIXELHOST CLOUD/HDFC/pixelhost@hdfcbank/Monthly plan', 'Pixelhost Cloud'],
+  ])('%s', (raw, clean) => {
+    expect(cleanMerchantDescription(raw)).toBe(clean);
+  });
   it('names subscriptions from UPI, NACH and card narrations', () => {
     expect(normalizeMerchantDescriptor('UPI-SPOTIFY INDIA-spotify.bdsi@icici-ICIC0DC0099-418412345678-UPI Mandate').canonical).toBe('Spotify');
     expect(normalizeMerchantDescriptor('ACH D- TP ACH NETFLIX-NFX09238472').canonical).toBe('Netflix');
