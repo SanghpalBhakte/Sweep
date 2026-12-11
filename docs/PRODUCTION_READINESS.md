@@ -113,7 +113,7 @@ This operational audit document provides a complete pre-launch and post-deployme
 ## 8. Monitoring & Error Diagnostics
 
 - **Vercel Deployment Logs**: Check **Deployments > Build Logs** for zero build-time warnings or type errors.
-- **Vercel Serverless Function Logs**: Inspect runtime logs under **Deployments > Functions** for `/api/reminders/dispatch` and `/api/push/*`.
+- **Vercel Serverless Function Logs**: Inspect runtime logs under **Deployments > Functions** for `/api/cron/reminders` and `/api/push/*`.
 - **Supabase Logs**: Inspect **Database > Postgres Logs** and **Auth > Logs** for authentication or RLS policy violations.
 - **Rollback Procedure**: In Vercel, navigate to **Deployments**, locate the last healthy build, and click **Instant Rollback**.
 

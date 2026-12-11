@@ -8,6 +8,7 @@ import { Input } from '../ui/Input';
 import { Select } from '../ui/Select';
 import { SUPPORTED_CURRENCIES } from '@/lib/utils/currency';
 import { X, Plus } from 'lucide-react';
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 interface AddSubscriptionModalProps {
   isOpen: boolean;
@@ -101,7 +102,7 @@ export function AddSubscriptionModal({ isOpen, onClose }: AddSubscriptionModalPr
         next_renewal_date: isTrial ? trialEndDate : nextRenewalDate,
         is_trial: isTrial,
         trial_end_date: isTrial ? trialEndDate : null,
-        reminder_offsets: profile?.default_reminder_days || [7, 3, 1],
+        reminder_offsets: profile?.default_reminder_days || DEFAULT_REMINDER_DAYS,
         value_rating: valueRating,
       });
       setName('');

@@ -19,6 +19,7 @@ import { calculateDashboardStats } from '../utils/analytics';
 import { normalizeMonthlyAmount, getDefaultCurrency } from '../utils/currency';
 import { rollForwardRenewalDate } from '../utils/dates';
 import { resolveCategoryDefaultColor } from '../utils/backup';
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 const STORAGE_KEYS = {
   SUBSCRIPTIONS: 'sweep_subscriptions_v1',
@@ -727,7 +728,7 @@ class SubscriptionService {
             full_name: (user.user_metadata?.full_name as string) || '',
             currency_preference: getDefaultCurrency(),
             theme_preference: 'paper-ledger',
-            default_reminder_days: [3, 1],
+            default_reminder_days: DEFAULT_REMINDER_DAYS,
             created_at: user.created_at || new Date().toISOString(),
             updated_at: new Date().toISOString(),
           };

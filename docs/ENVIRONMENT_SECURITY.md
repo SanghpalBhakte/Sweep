@@ -14,12 +14,12 @@ This document details the security classification, scoping rules, and operationa
 | `NEXT_PUBLIC_APP_URL` | **Public** (Browser & Server) | Development (`http://localhost:3000`), Preview (`https://*.vercel.app`), Production (`https://sift.app`) | Root URL for email links and auth redirects | **Low Risk** · Used for constructing canonical URLs and email deep links. |
 | `GMAIL_USER` | **Server-Only** | Production | Gmail address reminder emails are sent from (used before Resend when set) | **Low Risk** |
 | `GMAIL_APP_PASSWORD` | **Server-Only** (Secret) | Production | Gmail app password for sending reminders | **HIGH SECRET** · Server-only. |
-| `RESEND_API_KEY` | **Server-Only** (Secret) | Production | API credential for sending transactional renewal alert emails | **HIGH SECRET** · Server-only. Only accessed within `/api/reminders/dispatch`. |
+| `RESEND_API_KEY` | **Server-Only** (Secret) | Production | API credential for sending transactional renewal alert emails | **HIGH SECRET** · Server-only. Only accessed within `/api/cron/reminders`. |
 | `RESEND_FROM_EMAIL` | **Server-Only** | Production, Preview | Verified email sender identity (e.g. `alerts@sift.app`) | **Low Risk** · Server-side configuration for email header formatting. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | **Public** (Browser & Server) | Development, Preview, Production | Base64 public key for browser PushManager subscription | **Low Risk** · Public cryptographic key used by browser to register Web Push endpoints. |
 | `VAPID_PRIVATE_KEY` | **Server-Only** (Secret) | Production, Preview | Cryptographic private key for signing Web Push alert payloads | **CRITICAL SECRET** · Server-only. Used exclusively by `webpush.setVapidDetails()` on the server. |
 | `VAPID_SUBJECT` | **Server-Only** | Production, Preview | Contact mailto URI required by the Web Push protocol (`mailto:support@sift.app`) | **Low Risk** · Server-side metadata required by VAPID specifications. |
-| `CRON_SECRET` | **Server-Only** (Secret) | Production | Bearer token authorization for automated background cron dispatch | **HIGH SECRET** · Protects `/api/reminders/dispatch` from unauthorized external execution. |
+| `CRON_SECRET` | **Server-Only** (Secret) | Production | Bearer token authorization for automated background cron dispatch | **HIGH SECRET** · Protects `/api/cron/reminders` from unauthorized external execution. |
 
 ---
 
@@ -80,7 +80,7 @@ flowchart TD
 1. **Eliminated Hardcoded VAPID Fallback Keys**:
    - *Previous state*: `serverPushService.ts` and `pushNotificationService.ts` contained hardcoded fallback VAPID key strings.
    - *Fix applied*: Removed all hardcoded cryptographic fallback strings; replaced with strict runtime environment variable checks and graceful warning logs.
-2. **Secured `/api/reminders/dispatch` Endpoint**:
+2. **Secured `/api/cron/reminders` Endpoint**:
    - *Previous state*: Required active user session cookie.
    - *Fix applied*: Added `CRON_SECRET` Bearer header authorization to allow automated serverless cron triggers while maintaining strict 401 unauthorized protection against public crawling.
 3. **Verified Zero Public Prefix Leaks**:
@@ -88,7 +88,7 @@ flowchart TD
 4. **Centralized Schema-Validation & Route Preflight**:
    - `src/lib/env.ts` provides typed, validated getters (`getServerEnv()`, `getPublicEnv()`) and service integration checks (`serviceStatus`).
    - `next.config.mjs` executes automated build-time environment audits on startup.
-   - `/api/reminders/dispatch` still runs without an email provider (push still sends) and records the email error in `reminder_dispatch_logs`.
+   - `/api/cron/reminders` still runs without an email provider (push still sends) and gives a failed email back so the next hourly run retries.
 
 ---
 

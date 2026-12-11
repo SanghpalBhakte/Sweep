@@ -7,7 +7,7 @@ import webpush from 'web-push';
 import { createClient } from '@supabase/supabase-js';
 import { getServerEnv, getPublicEnv } from '@/lib/env';
 import { isAllowedPushEndpoint, pushHost } from '@/lib/utils/pushEndpoint';
-import { REMINDER_TTL_SECONDS, type PushPayload } from '@/lib/utils/pushReminders';
+import { REMINDER_TTL_SECONDS, type PushPayload } from '@/lib/reminders/schedule';
 
 // Note on VAPID Security:
 // NEXT_PUBLIC_VAPID_PUBLIC_KEY is public for browser PushManager.subscribe().

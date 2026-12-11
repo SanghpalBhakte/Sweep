@@ -6,7 +6,7 @@ import { useSubscriptions } from '@/context/SubscriptionContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { useAuth } from '@/context/AuthContext';
 import { isIosNotInstalled } from '@/components/pwa/IosInstallTip';
-import { formatReminderHour } from '@/lib/utils/pushReminders';
+import { DEFAULT_REMINDER_DAYS, formatReminderHour } from '@/lib/reminders/schedule';
 import { createClient } from '@/lib/supabase/client';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
@@ -138,7 +138,7 @@ export default function SettingsPage() {
     profile?.category_annual_benchmarks || {}
   );
   const [selectedOffsets, setSelectedOffsets] = useState<number[]>(
-    profile?.default_reminder_days || [7, 3, 1]
+    profile?.default_reminder_days || DEFAULT_REMINDER_DAYS
   );
   const [notifyRenewals, setNotifyRenewals] = useState(
     profile?.notify_renewals !== false

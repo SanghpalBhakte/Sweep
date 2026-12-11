@@ -37,7 +37,7 @@ npx supabase db reset
 
 - The repo is linked to the live project through the Supabase GitHub integration. Every push to `main` applies new files in `migrations/` and the `[remotes.production]` settings in `config.toml`. Add schema changes as new migration files only; do not also run them in the dashboard, or the migration history stops matching and the deploy step fails.
 - Login addresses (Site URL and Redirect URLs) live in `config.toml` under `[remotes.production.auth]`. Changes made only in the dashboard are overwritten on the next push.
-- Reminders are sent by the Vercel cron (`/api/reminders/dispatch` in `vercel.json`), not by an edge function.
+- Phone and email reminders are sent by `/api/cron/reminders`: hourly from pg_cron, with a daily Vercel cron backup in `vercel.json`. Not by an edge function.
 
 ## Security & Row Level Security (RLS)
 

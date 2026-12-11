@@ -31,6 +31,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { formatDate } from '@/lib/utils/dates';
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 interface RestoreModalProps {
   isOpen: boolean;
@@ -465,7 +466,7 @@ export function RestoreModal({ isOpen, onClose, onSuccess }: RestoreModalProps) 
           next_renewal_date: subData.next_renewal_date,
           is_trial: subData.is_trial || false,
           trial_end_date: subData.trial_end_date,
-          reminder_offsets: subData.reminder_offsets || [7, 3, 1],
+          reminder_offsets: subData.reminder_offsets || DEFAULT_REMINDER_DAYS,
           value_rating: subData.value_rating || 'useful',
           cancel_url: subData.cancel_url,
           notes: subData.notes,
