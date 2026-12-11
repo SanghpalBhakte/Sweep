@@ -36,7 +36,7 @@ export function calculateDashboardStats(
   }, 0);
 
   const averageMonthlySpend =
-    activeSubs.length > 0 ? Math.round((monthlyTotal / activeSubs.length) * 100) / 100 : 0;
+    activeSubs.length > 0 ? monthlyTotal / activeSubs.length : 0;
 
   const potentialMonthlySavings = cancelCandidates.reduce((acc, sub) => {
     const converted = monthlyCost(sub, view);
@@ -61,17 +61,18 @@ export function calculateDashboardStats(
   const nextUpcomingRenewal = sortedActive.length > 0 ? sortedActive[0] : null;
 
   return {
-    monthlyTotal: Math.round(monthlyTotal * 100) / 100,
-    yearlyProjected: Math.round(monthlyTotal * 12 * 100) / 100,
+    // Full precision: only formatMoney rounds, at display time
+    monthlyTotal,
+    yearlyProjected: monthlyTotal * 12,
     averageMonthlySpend,
     activeCount: activeSubs.length,
     pausedCount: pausedSubs.length,
     trialCount: trialSubs.length,
     cancelCandidateCount: cancelCandidates.length,
     overdueCount: overdueSubs.length,
-    potentialMonthlySavings: Math.round(potentialMonthlySavings * 100) / 100,
+    potentialMonthlySavings,
     upcomingRenewalsCount,
-    upcoming30DaysTotal: Math.round(upcoming30DaysTotal * 100) / 100,
+    upcoming30DaysTotal,
     nextUpcomingRenewal,
     displayCurrency: targetCurrency,
   };
@@ -139,8 +140,8 @@ export function calculateTopSubscriptions(
 
     return {
       subscription: sub,
-      monthlyAmount: Math.round(rawMonthly * 100) / 100,
-      convertedMonthlyAmount: Math.round(convertedMonthly * 100) / 100,
+      monthlyAmount: rawMonthly,
+      convertedMonthlyAmount: convertedMonthly,
       percentageOfTotal,
     };
   });
@@ -184,7 +185,7 @@ export function calculateSpendTrend(
     points.push({
       monthLabel,
       yearMonth,
-      totalMonthly: Math.round(totalMonthly * 100) / 100,
+      totalMonthly: totalMonthly,
       activeCount: subsInMonth.length,
     });
   }
@@ -252,7 +253,7 @@ export function calculateCategoryBreakdown(
 
     results.push({
       category,
-      totalMonthly: Math.round(data.total * 100) / 100,
+      totalMonthly: data.total,
       percentage: Math.round((data.total / totalMonthly) * 100),
       count: data.count,
     });
@@ -297,7 +298,7 @@ export function calculateValueRatingBreakdown(
     return {
       rating: r.rating,
       label: r.label,
-      totalMonthly: Math.round(monthly * 100) / 100,
+      totalMonthly: monthly,
       count: subs.length,
       percentage: totalMonthly > 0 ? Math.round((monthly / totalMonthly) * 100) : 0,
     };
@@ -323,5 +324,5 @@ export function calculateKillListYearlySavings(
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): number {
   const yearly = totalMonthly(getKillList(subscriptions), { currency: targetCurrency, rates }) * 12;
-  return Math.round(yearly);
+  return yearly;
 }

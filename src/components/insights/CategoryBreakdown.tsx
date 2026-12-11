@@ -4,7 +4,7 @@ import React from 'react';
 import { Category, Subscription } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { calculateCategoryBreakdown } from '@/lib/utils/analytics';
-import { formatCurrency } from '@/lib/utils/currency';
+import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 import { PieChart } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
@@ -60,7 +60,7 @@ export function CategoryBreakdown({
           <CardTitle>Spend by category</CardTitle>
         </div>
         <span className="text-xs font-semibold text-foreground font-mono tabular-nums">
-          {formatCurrency(totalSpend, currency, { showCents: false })}/mo total
+          {formatMoney(totalSpend, currency)}/mo total
         </span>
       </CardHeader>
 
@@ -70,7 +70,7 @@ export function CategoryBreakdown({
           {hoveredItem ? (
             <div className="absolute -top-7 left-1/2 -translate-x-1/2 z-10 sweep-chart-tooltip whitespace-nowrap font-mono text-xs flex items-center gap-1.5 animate-in fade-in zoom-in-[0.98] duration-instant">
               <span className="font-sans font-medium text-foreground">{hoveredItem.category.name}:</span>
-              <span className="font-semibold text-foreground">{formatCurrency(hoveredItem.totalMonthly, currency, { showCents: false })}/mo</span>
+              <span className="font-semibold text-foreground">{formatMoney(hoveredItem.totalMonthly, currency)}/mo</span>
               <span className="text-muted-foreground font-normal">({hoveredItem.percentage}%)</span>
             </div>
           ) : null}
@@ -92,7 +92,7 @@ export function CategoryBreakdown({
                     hoveredCategoryId && !isHovered ? 'opacity-40' : 'opacity-100'
                   )}
                   role="img"
-                  aria-label={`${item.category.name}: ${item.percentage}% (${formatCurrency(item.totalMonthly, currency, { showCents: false })}/mo)`}
+                  aria-label={`${item.category.name}: ${item.percentage}% (${formatMoney(item.totalMonthly, currency)}/mo)`}
                 />
               );
             })}
@@ -128,7 +128,7 @@ export function CategoryBreakdown({
                 </div>
 
                 <span className="shrink-0 pl-3 text-right font-semibold text-foreground font-mono tabular-nums">
-                  {formatCurrency(item.totalMonthly, currency, { showCents: false })}/mo
+                  {formatMoney(item.totalMonthly, currency)}/mo
                 </span>
               </div>
             );

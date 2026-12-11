@@ -10,6 +10,7 @@ import {
   formatCurrency,
   formatCycle,
   formatCycleFull,
+  formatMoney,
 } from '@/lib/utils/currency';
 import { monthlyCost } from '@/lib/subscriptions/cost';
 import { getCountdownBadge, getDaysUntil, formatDate } from '@/lib/utils/dates';
@@ -169,7 +170,7 @@ export function SubscriptionCard({ subscription, onToggleStatus }: SubscriptionC
             </span>
             <span className="block font-mono text-xs text-muted-foreground tabular-nums">
               {convertedMonthly !== null
-                ? `≈ ${formatCurrency(convertedMonthly, displayCurrency, { showCents: false })}/mo`
+                ? `≈ ${formatMoney(convertedMonthly, displayCurrency)}/mo`
                 : formatCycle(subscription.billing_cycle, subscription.custom_interval_days)}
             </span>
           </span>

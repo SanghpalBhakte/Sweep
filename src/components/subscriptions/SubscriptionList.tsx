@@ -8,7 +8,7 @@ import { Search, Plus, Layers, Sparkles, UploadCloud, RotateCcw } from 'lucide-r
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { cn } from '@/lib/utils/cn';
 import { calculateKillListYearlySavings, getKillList } from '@/lib/utils/analytics';
-import { formatCurrency } from '@/lib/utils/currency';
+import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 
 interface SubscriptionListProps {
   subscriptions: Subscription[];
@@ -231,11 +231,7 @@ export function SubscriptionList({
           <p className="mx-[var(--ledger-pad)] mb-2 text-sm">
             Cancel {sorted.length === 1 ? 'this one' : `these ${sorted.length}`} and save{' '}
             <b className="font-mono text-danger">
-              {formatCurrency(
-                calculateKillListYearlySavings(sorted, displayCurrency, exchangeRates.rates),
-                displayCurrency,
-                { showCents: false }
-              )}
+              {formatMoney(calculateKillListYearlySavings(sorted, displayCurrency, exchangeRates.rates), displayCurrency)}
             </b>{' '}
             a year.
             <span className="block text-xs text-muted-foreground">

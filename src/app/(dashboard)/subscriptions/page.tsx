@@ -5,7 +5,7 @@ import { useSubscriptions } from '@/context/SubscriptionContext';
 import { SubscriptionList } from '@/components/subscriptions/SubscriptionList';
 import { ButtonLink } from '@/components/ui/Button';
 import { Plus, UploadCloud } from 'lucide-react';
-import { formatCurrency } from '@/lib/utils/currency';
+import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 import { AppErrorBoundary } from '@/lib/errors/AppErrorBoundary';
 import { SubscriptionScreenErrorFallback } from '@/lib/errors/SubscriptionScreenErrorFallback';
 
@@ -25,7 +25,7 @@ export default function SubscriptionsPage() {
             <p className="font-mono text-xs text-muted-foreground mt-1.5">
               {subscriptions.length} tracked · you pay{' '}
               <span className="font-semibold text-foreground">
-                {formatCurrency(stats.monthlyTotal, profile?.currency_preference || 'USD', { showCents: false })} a month
+                {formatMoney(stats.monthlyTotal, profile?.currency_preference || 'USD')} a month
               </span>
             </p>
           </div>

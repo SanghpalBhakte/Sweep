@@ -16,6 +16,7 @@ import { Subscription } from '@/lib/types';
 import {
   formatCurrency,
   formatCycle,
+  formatMoney,
 } from '@/lib/utils/currency';
 import { formatShortDate, getCountdownBadge, getDaysUntil } from '@/lib/utils/dates';
 import { chargeAmount, chargesBetween, monthlyCost, type CostSub, type CostView } from '@/lib/subscriptions/cost';
@@ -330,6 +331,21 @@ export function DashboardClient() {
       : null,
   ].filter(Boolean) as { key: string; tone: 'danger' | 'warning' | 'muted'; text: string; href: string }[];
 
+  // Bill currencies shown converted to the display currency, so totals say they are approximate
+  const convertedFrom = useMemo(
+    () => [
+      ...new Set(
+        activeSubscriptions
+          .map((s) => (s.currency || targetCurrency).toUpperCase())
+          .filter((c) => c !== targetCurrency.toUpperCase())
+      ),
+    ],
+    [activeSubscriptions, targetCurrency]
+  );
+
+  const isConverted = (sub: Subscription) =>
+    Boolean(sub.currency) && sub.currency!.toUpperCase() !== targetCurrency.toUpperCase();
+
   const heroValue = period === 'monthly' ? stats.monthlyTotal : stats.yearlyProjected;
   const now = new Date();
 
@@ -394,10 +410,9 @@ export function DashboardClient() {
             <div className="text-center">
               <div
                 role="group"
-                aria-label="Show total per"
-                className="flex items-center justify-center gap-1"
+                aria-label="What it costs, whatever each plan's billing cycle"
+                className="flex flex-wrap items-center justify-center gap-x-1"
               >
-                <span className="ink-label mr-1">You pay</span>
                 {(['monthly', 'yearly'] as const).map((p) => (
                   <button
                     key={p}
@@ -409,7 +424,7 @@ export function DashboardClient() {
                       period === p ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    {p === 'monthly' ? 'Each month' : 'Each year'}
+                    {p === 'monthly' ? 'Monthly equivalent' : 'Yearly equivalent'}
                     {period === p ? (
                       <span
                         aria-hidden="true"
@@ -427,7 +442,6 @@ export function DashboardClient() {
                   <AnimatedCurrency
                     value={heroValue}
                     currency={targetCurrency}
-                    showCents={false}
                     className="font-serif text-[3.25rem] sm:text-[4.25rem] leading-none tracking-tight"
                   />
                 )}
@@ -436,13 +450,14 @@ export function DashboardClient() {
               {!isLoading ? (
                 <p className="mt-2 font-mono text-xs text-muted-foreground">
                   <span className="font-semibold text-foreground">
-                    {formatCurrency(
-                      period === 'monthly' ? stats.yearlyProjected : stats.monthlyTotal,
-                      targetCurrency,
-                      { showCents: false }
-                    )}
+                    {formatMoney(period === 'monthly' ? stats.yearlyProjected : stats.monthlyTotal, targetCurrency)}
                   </span>
                   {period === 'monthly' ? ' a year' : ' a month'}
+                </p>
+              ) : null}
+              {!isLoading && convertedFrom.length > 0 ? (
+                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                  ≈ Includes amounts converted from {convertedFrom.join(', ')} at today&apos;s rate
                 </p>
               ) : null}
 
@@ -450,7 +465,7 @@ export function DashboardClient() {
                 <p className="mt-4 inline-flex flex-wrap items-baseline justify-center gap-x-2 rounded-lg border border-foreground/15 px-3 py-2 font-mono">
                   <span className="text-[13px]">Due in the next 30 days:</span>
                   <span className="text-lg font-semibold tabular-nums text-foreground">
-                    {formatCurrency(stats.upcoming30DaysTotal, targetCurrency, { showCents: false })}
+                    {formatMoney(stats.upcoming30DaysTotal, targetCurrency)}
                   </span>
                 </p>
               ) : null}
@@ -460,12 +475,12 @@ export function DashboardClient() {
               <p className="mt-4 flex flex-wrap justify-center gap-x-2 text-center font-mono text-[13px] leading-snug">
                 {overdueGroup ? (
                   <span className="whitespace-nowrap font-semibold text-danger">
-                    {overdueGroup.items.length} overdue ({formatCurrency(overdueGroup.total, targetCurrency, { showCents: false })})
+                    {overdueGroup.items.length} overdue ({formatMoney(overdueGroup.total, targetCurrency)})
                   </span>
                 ) : null}
                 <span className="whitespace-nowrap">
                   {weekGroup
-                    ? `${weekGroup.items.length} due this week (${formatCurrency(weekGroup.total, targetCurrency, { showCents: false })})`
+                    ? `${weekGroup.items.length} due this week (${formatMoney(weekGroup.total, targetCurrency)})`
                     : 'Nothing due this week'}
                 </span>
                 {trialsEnding > 0 ? (
@@ -507,7 +522,7 @@ export function DashboardClient() {
                       {group.title}
                     </h2>
                     <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                      {formatCurrency(group.total, targetCurrency, { showCents: false })}
+                      {formatMoney(group.total, targetCurrency)}
                     </span>
                   </div>
                   {(group.key !== 'overdue' && group.key !== 'week' && group.items.length > 4 && !expanded[group.key]
@@ -537,7 +552,7 @@ export function DashboardClient() {
               <>
                 <div className="rule-single mt-6 mb-1" />
                 <TallyLine label="Next 7 days" muted={next7.count === 0}>
-                  {next7.count > 0 ? formatCurrency(next7.total, targetCurrency) : 'Nothing due'}
+                  {next7.count > 0 ? formatMoney(next7.total, targetCurrency) : 'Nothing due'}
                 </TallyLine>
                 {stats.cancelCandidateCount > 0 ? (
                   <Link
@@ -590,7 +605,7 @@ export function DashboardClient() {
                       <span className="truncate flex-1">{cat.name}</span>
                       <span className="font-mono text-xs tabular-nums text-muted-foreground w-9 text-right">{share(cat.monthly)}%</span>
                       <span className="font-mono text-xs tabular-nums font-semibold w-16 text-right">
-                        {formatCurrency(cat.monthly, targetCurrency, { showCents: false })}
+                        {formatMoney(cat.monthly, targetCurrency)}
                       </span>
                     </li>
                   ))}
@@ -645,10 +660,17 @@ export function DashboardClient() {
                         <span className="font-mono text-xs text-muted-foreground w-3">{i + 1}</span>
                         <span className="truncate flex-1 group-hover:underline underline-offset-4">{sub.name}</span>
                         <span className="font-mono text-xs tabular-nums font-semibold">
-                          {formatCurrency(monthly, targetCurrency, { showCents: false })}
+                          {isConverted(sub) ? '≈ ' : ''}
+                          {formatMoney(monthly, targetCurrency)}
                           <span className="font-normal text-muted-foreground">/mo</span>
                         </span>
                       </span>
+                      {isConverted(sub) || sub.billing_cycle !== 'monthly' ? (
+                        <span className="ml-5.5 block font-mono text-[11px] text-muted-foreground">
+                          {formatCurrency(sub.amount, sub.currency || targetCurrency)}
+                          {formatCycle(sub.billing_cycle, sub.custom_interval_days)} bill
+                        </span>
+                      ) : null}
                       <span className="mt-1.5 ml-5.5 block h-1 rounded-full bg-surface overflow-hidden" aria-hidden="true">
                         <span className="block h-full rounded-full bg-foreground/70" style={{ width: `${share(monthly)}%` }} />
                       </span>
@@ -670,7 +692,7 @@ export function DashboardClient() {
                     <span className="truncate flex-1">{pm.name}</span>
                     <span className="font-mono text-xs text-muted-foreground">{pm.count}</span>
                     <span className="font-mono text-xs tabular-nums font-semibold w-16 text-right">
-                      {formatCurrency(pm.monthly, targetCurrency, { showCents: false })}
+                      {formatMoney(pm.monthly, targetCurrency)}
                     </span>
                   </li>
                 ))}

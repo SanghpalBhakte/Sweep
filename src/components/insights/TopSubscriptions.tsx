@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { TopSubscriptionItem } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
-import { formatCurrency, formatCycle } from '@/lib/utils/currency';
+import { formatCurrency, formatCycle, formatMoney } from '@/lib/utils/currency';
 import { ValueRatingTag } from '../ui/ValueRatingTag';
 import { Award, ArrowRight } from 'lucide-react';
 
@@ -85,7 +85,11 @@ export function TopSubscriptions({ items, currency = 'USD' }: TopSubscriptionsPr
 
                   <div className="text-right shrink-0 whitespace-nowrap">
                     <div className="text-sm font-bold text-foreground font-mono">
-                      {formatCurrency(displayAmount, currency, { showCents: false })}
+                      {subscription.currency &&
+                      subscription.currency.toUpperCase() !== currency.toUpperCase()
+                        ? '≈ '
+                        : ''}
+                      {formatMoney(displayAmount, currency)}
                       <span className="text-[11px] font-normal text-muted-foreground ml-0.5">
                         /mo
                       </span>

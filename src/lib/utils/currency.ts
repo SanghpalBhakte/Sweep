@@ -78,6 +78,33 @@ export function formatCurrency(
   }
 }
 
+/** Below this many whole units a total keeps its cents, so $1.50 and $1.60 stay different. */
+const CENTS_BELOW = 100;
+
+/**
+ * A total or comparison in the display currency (monthly cost, what is due, rankings).
+ * One rule everywhere: cents below 100 units, whole units from 100 up, never decimals
+ * for currencies without them (JPY, KRW). Round only here, never before.
+ * A bill in its own currency uses formatCurrency instead, which keeps it exact.
+ */
+export function formatMoney(amount: number, currency: string = 'USD'): string {
+  const curr = (currency || 'USD').toUpperCase().trim();
+  const isZeroDecimal = ['JPY', 'KRW'].includes(curr);
+  const showCents = !isZeroDecimal && Math.abs(amount) < CENTS_BELOW && Math.round(amount * 100) % 100 !== 0;
+  const digits = showCents ? 2 : 0;
+  const locale = curr === 'INR' ? 'en-IN' : 'en-US';
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: curr,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(amount);
+  } catch {
+    return `${curr} ${amount.toFixed(digits)}`;
+  }
+}
+
 /**
  * Converts amount from one currency to another using the exchange rates table
  */

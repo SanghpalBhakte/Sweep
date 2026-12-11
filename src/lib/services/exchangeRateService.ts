@@ -195,9 +195,9 @@ class ExchangeRateService {
 
     // Convert to USD base first, then to target currency
     const amountInUSD = amount / fromRate;
-    const converted = amountInUSD * toRate;
-
-    return Math.round(converted * 100) / 100;
+    // Full precision: rounding a converted bill to cents here and then dividing a yearly
+    // plan by 12 drifts totals. Only formatMoney / formatCurrency round, when showing it.
+    return amountInUSD * toRate;
   }
 
   private getOfflineBaseline(): ExchangeRatesData {
