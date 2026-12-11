@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
-import { AppAlert, BrowserNotificationStatus, NotificationPreferences } from '../lib/types';
+import { AppAlert, BrowserNotificationStatus } from '../lib/types';
 import { useSubscriptions } from './SubscriptionContext';
 import {
   deriveAppAlerts,
@@ -14,7 +14,7 @@ import {
   dispatchLocalNotification,
 } from '../lib/utils/notifications';
 import { pushNotificationService } from '../lib/services/pushNotificationService';
-import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
+import { reminderPreferences } from '@/lib/reminders/preferences';
 
 interface NotificationContextType {
   alerts: AppAlert[];
@@ -24,7 +24,6 @@ interface NotificationContextType {
   isPushSupported: boolean;
   isPushSubscribed: boolean;
   isAlertPanelOpen: boolean;
-  preferences: NotificationPreferences;
   openAlertPanel: () => void;
   closeAlertPanel: () => void;
   toggleAlertPanel: () => void;
@@ -38,7 +37,6 @@ interface NotificationContextType {
   isReminderGuideOpen: boolean;
   openReminderGuide: () => void;
   closeReminderGuide: () => void;
-  updatePreferences: (updates: Partial<NotificationPreferences>) => Promise<void>;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -92,14 +90,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     }
   }, [profile, updateProfile]);
 
-  const preferences: NotificationPreferences = useMemo(() => {
-    return {
-      enabled: profile?.notifications_enabled !== false,
-      notifyRenewals: profile?.notify_renewals !== false,
-      notifyTrials: profile?.notify_trials !== false,
-      offsets: profile?.default_reminder_days || DEFAULT_REMINDER_DAYS,
-    };
-  }, [profile]);
+  const preferences = useMemo(() => reminderPreferences(profile), [profile]);
 
   const alerts = useMemo(() => {
     if (!preferences.enabled) return [];
@@ -153,20 +144,6 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     });
   }, []);
 
-  const handleUpdatePreferences = useCallback(
-    async (updates: Partial<NotificationPreferences>) => {
-      await updateProfile({
-        notifications_enabled: updates.enabled !== undefined ? updates.enabled : preferences.enabled,
-        notify_renewals:
-          updates.notifyRenewals !== undefined ? updates.notifyRenewals : preferences.notifyRenewals,
-        notify_trials:
-          updates.notifyTrials !== undefined ? updates.notifyTrials : preferences.notifyTrials,
-        default_reminder_days: updates.offsets || preferences.offsets,
-      });
-    },
-    [preferences, updateProfile]
-  );
-
   return (
     <NotificationContext.Provider
       value={{
@@ -177,7 +154,6 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         isPushSupported,
         isPushSubscribed,
         isAlertPanelOpen,
-        preferences,
         openAlertPanel: () => setIsAlertPanelOpen(true),
         closeAlertPanel: () => setIsAlertPanelOpen(false),
         toggleAlertPanel: () => setIsAlertPanelOpen((prev) => !prev),
@@ -190,7 +166,6 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         isReminderGuideOpen,
         openReminderGuide: () => setIsReminderGuideOpen(true),
         closeReminderGuide: () => setIsReminderGuideOpen(false),
-        updatePreferences: handleUpdatePreferences,
       }}
     >
       {children}

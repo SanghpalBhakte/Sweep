@@ -6,7 +6,9 @@ Domain terms used in Sweep's code and UI. Keep names in code consistent with the
 
 **Reminder**: one message telling a person that a subscription renews, or a free trial ends, on a given date. It has a kind (`renewal_3d`, `trial_0d`: what it is and how many days before) and goes out once per **Channel**.
 
-**Reminder days**: how many days before a renewal or trial end a person is reminded. A subscription's own `reminder_offsets` win over the profile's `default_reminder_days`. When neither is set, the default is **3 and 1 days** (`DEFAULT_REMINDER_DAYS`, the same as the database default). The day itself always counts.
+**Reminder days**: how many days before a renewal or trial end a person is reminded. Each subscription keeps its own (`reminder_offsets`), and those are what count. The days in Settings (`default_reminder_days`) are where every new subscription starts, from the form, quick add or a Statement import; after changing them, Settings offers to use them for the subscriptions on other days. When nothing is set, the default is **3 and 1 days** (`DEFAULT_REMINDER_DAYS`, the same as the database default). The day itself always counts.
+
+**Reminder preferences**: whether a person is reminded at all, about renewals, about trials, and their Reminder days for new subscriptions (`reminderPreferences` in `src/lib/reminders/preferences.ts`). Settings edits them in `ReminderSettings`; the bell reads them too.
 
 **Reminder schedule**: the module that decides which Reminders are due for a person right now (`dueReminders` in `src/lib/reminders/schedule.ts`). Nothing goes out before 9 AM in the person's own timezone, or when they turned reminders off. Every Channel uses it.
 

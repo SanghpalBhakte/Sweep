@@ -2,9 +2,9 @@ import {
   AlertSeverity,
   AlertType,
   AppAlert,
-  NotificationPreferences,
   Subscription,
 } from '../types';
+import type { ReminderPreferences } from '@/lib/reminders/preferences';
 import { getDaysUntil, formatDate, formatShortDate } from './dates';
 import { formatCurrency } from './currency';
 
@@ -16,14 +16,14 @@ const DISMISSED_ALERTS_KEY = 'sift_dismissed_alerts_v1';
  */
 export function deriveAppAlerts(
   subscriptions: Subscription[],
-  preferences?: Partial<NotificationPreferences>,
+  preferences?: Partial<Pick<ReminderPreferences, 'renewals' | 'trials'>>,
   dismissedIds: string[] = []
 ): AppAlert[] {
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
   const alerts: AppAlert[] = [];
 
-  const notifyRenewals = preferences?.notifyRenewals !== false;
-  const notifyTrials = preferences?.notifyTrials !== false;
+  const notifyRenewals = preferences?.renewals !== false;
+  const notifyTrials = preferences?.trials !== false;
   const maxDaysLookahead = 7;
 
   activeSubs.forEach((sub) => {
