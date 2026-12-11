@@ -18,7 +18,7 @@ import {
   formatCycle,
   formatMoney,
 } from '@/lib/utils/currency';
-import { formatShortDate, getCountdownBadge, getDaysUntil } from '@/lib/utils/dates';
+import { formatShortDate, getCountdownBadge, getDaysUntil, trialEndDate } from '@/lib/utils/dates';
 import { chargeAmount, chargesBetween, monthlyCost, type CostSub, type CostView } from '@/lib/subscriptions/cost';
 import { Plus, UploadCloud, ChevronRight, CheckCircle2, WalletCards } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -129,8 +129,11 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
   if (group === 'overdue') notes.push(`Was due ${dateText}`);
   else if (group === 'week') notes.push(`${dateText} · ${countdown.label}`);
   else notes.push(dateText);
-  const trialDays = getDaysUntil(sub.next_renewal_date);
+  // A trial counts down to its own end date, the same one the Review trial row shows
+  const trialEnds = trialEndDate(sub);
+  const trialDays = getDaysUntil(trialEnds);
   const trialUrgent = sub.is_trial && trialDays >= 0 && trialDays <= 7;
+  const trialCountdown = getCountdownBadge(trialEnds);
   if (sub.is_trial && !trialUrgent) notes.push('Free trial');
   notes.push(
     sub.billing_cycle === 'custom'
@@ -169,7 +172,7 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
       <span className={cn('mt-0.5 block font-mono text-xs text-muted-foreground', group === 'overdue' ? 'pr-24' : 'pr-1')}>
         {notes.join(' · ')}
         {trialUrgent ? (
-          <span className="block font-semibold text-danger">Trial ends {countdown.label.toLowerCase()}</span>
+          <span className="block font-semibold text-danger">Trial ends {trialCountdown.label.toLowerCase()}</span>
         ) : null}
       </span>
       {group === 'overdue' ? (
@@ -179,11 +182,6 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
       ) : null}
     </Link>
   );
-}
-
-/** When a trial ends: its own end date, or the first charge when none was saved. */
-function trialEndDate(sub: Subscription): string {
-  return sub.trial_end_date || sub.next_renewal_date;
 }
 
 // A free trial ending soon: when it ends, what it then costs, and where to review it.
@@ -495,8 +493,10 @@ export function DashboardClient() {
               <div
                 role="group"
                 aria-label="What it costs, whatever each plan's billing cycle"
-                className="flex flex-wrap items-center justify-center gap-x-1"
+                className="flex items-center justify-center gap-x-1"
               >
+                {/* Phones: one short line. Wider screens spell out each option. */}
+                <span className="ink-label mr-1 sm:hidden">Equivalent</span>
                 {(['monthly', 'yearly'] as const).map((p) => (
                   <button
                     key={p}
@@ -508,7 +508,8 @@ export function DashboardClient() {
                       period === p ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    {p === 'monthly' ? 'Monthly equivalent' : 'Yearly equivalent'}
+                    {p === 'monthly' ? 'Monthly' : 'Yearly'}
+                    <span className="max-sm:sr-only">&nbsp;equivalent</span>
                     {period === p ? (
                       <span
                         aria-hidden="true"

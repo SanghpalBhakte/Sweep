@@ -39,6 +39,14 @@ export function getDaysUntil(dateInput: string | Date): number {
 }
 
 /**
+ * When a trial ends: its own end date, or the first charge when none was saved.
+ * Overview, the Review trial row and the calendar file all use this, so they agree.
+ */
+export function trialEndDate(sub: { trial_end_date?: string | null; next_renewal_date: string }): string {
+  return sub.trial_end_date || sub.next_renewal_date;
+}
+
+/**
  * Return friendly relative label for upcoming renewals / trials
  */
 export function getCountdownBadge(dateInput: string | Date): {

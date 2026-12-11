@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Sweep',
     short_name: 'Sweep',
-    description: 'Put all your subscriptions in one place and get a reminder before anything renews.',
+    description: 'Put all your subscriptions in one place and, with a free account, get a reminder before anything renews.',
     start_url: '/home',
     display: 'standalone',
     orientation: 'portrait',

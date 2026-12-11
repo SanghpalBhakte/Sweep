@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { SubscriptionList } from '@/components/subscriptions/SubscriptionList';
 import { ButtonLink } from '@/components/ui/Button';
@@ -10,31 +11,37 @@ import { AppErrorBoundary } from '@/lib/errors/AppErrorBoundary';
 import { SubscriptionScreenErrorFallback } from '@/lib/errors/SubscriptionScreenErrorFallback';
 import { SavedReminderNotice } from '@/components/reminders/SavedReminderNotice';
 
-/** After Save on the add form (?saved=<id>): once, say whether Sweep will remind about it. */
-function useJustSavedId(): string | null {
-  const [id, setId] = useState<string | null>(null);
+/**
+ * After a save from the add form or quick add (?saved=<id>): once, say whether Sweep
+ * will remind about it. Reads the search params, so it also shows when already on this page.
+ */
+function JustSavedNotice() {
+  const params = useSearchParams();
+  const { subscriptions } = useSubscriptions();
+  const savedId = params?.get('saved') ?? null;
+  const [shownId, setShownId] = useState<string | null>(null);
   useEffect(() => {
-    const url = new URL(window.location.href);
-    const saved = url.searchParams.get('saved');
-    if (!saved) return;
-    setId(saved);
+    if (!savedId) return;
+    setShownId(savedId);
     // Take it out of the address, so a reload or a shared link doesn't show it again
+    const url = new URL(window.location.href);
     url.searchParams.delete('saved');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-  }, []);
-  return id;
+  }, [savedId]);
+  const saved = shownId ? subscriptions.find((s) => s.id === shownId) : undefined;
+  return saved ? <SavedReminderNotice subscription={saved} message={`Saved "${saved.name}".`} /> : null;
 }
 
 export default function SubscriptionsPage() {
   const { subscriptions, stats, profile, isLoading, toggleStatus, deleteSubscription } =
     useSubscriptions();
-  const justSavedId = useJustSavedId();
-  const justSaved = justSavedId ? subscriptions.find((s) => s.id === justSavedId) : undefined;
 
   return (
     <AppErrorBoundary fallback={<SubscriptionScreenErrorFallback title="Unable to render subscriptions ledger" />}>
       <div className="space-y-6 max-w-3xl mx-auto">
-        {justSaved ? <SavedReminderNotice subscription={justSaved} message={`Saved "${justSaved.name}".`} /> : null}
+        <Suspense fallback={null}>
+          <JustSavedNotice />
+        </Suspense>
 
         {/* Header (phones use the Add button in the top bar) */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -43,10 +50,10 @@ export default function SubscriptionsPage() {
               Subscriptions
             </h1>
             <p className="font-mono text-xs text-muted-foreground mt-1.5">
-              {subscriptions.length} tracked · you pay{' '}
-              <span className="font-semibold text-foreground">
-                {formatMoney(stats.monthlyTotal, profile?.currency_preference || 'USD')} a month
-              </span>
+              {subscriptions.length} tracked · <span className="font-semibold text-foreground">
+                {formatMoney(stats.monthlyTotal, profile?.currency_preference || 'USD')}
+              </span>{' '}
+              monthly equivalent
             </p>
           </div>
 

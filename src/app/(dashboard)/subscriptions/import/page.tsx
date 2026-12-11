@@ -19,6 +19,7 @@ import {
   toNewSubscription,
 } from '@/lib/import/statement';
 import { browserFormatMemory } from '@/lib/import/memory';
+import { currencyFromPaymentRails, inferStatementCurrency } from '@/lib/utils/multiAccountDetector';
 import { monthlyCost } from '@/lib/subscriptions/cost';
 import dynamic from 'next/dynamic';
 import { StatementDropzone } from '@/components/import/CsvDropzone';
@@ -56,6 +57,25 @@ import {
 import { isBuiltinPaymentMethod, withBuiltinPaymentMethods } from '@/lib/constants/paymentMethods';
 import { cn } from '@/lib/utils/cn';
 import { reminderDaysFor } from '@/lib/reminders/preferences';
+import { useReminderStatus } from '@/components/reminders/useReminderStatus';
+import type { Profile } from '@/lib/types';
+
+/** After an import: whether Sweep will remind about the new subscriptions, said plainly. */
+function ImportReminderLine({ profile }: { profile: Profile | null }) {
+  const status = useReminderStatus('renewal', reminderDaysFor(profile));
+  if (status.state === 'scheduled') return <> Sweep will remind you before each one renews.</>;
+  if (status.state === 'guest')
+    return (
+      <>
+        {' '}
+        <Link href="/login" className="font-semibold text-foreground underline underline-offset-4">
+          Sign in to set up reminders
+        </Link>{' '}
+        before they renew.
+      </>
+    );
+  return <> {status.text.replace('this renews', 'they renew')}</>;
+}
 
 type ImportStep = 'upload' | 'account_select' | 'map' | 'review' | 'success';
 type ReviewFilter = 'all' | 'selected' | 'unselected' | 'flagged';
@@ -74,6 +94,8 @@ export default function StatementImportPage() {
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>(ALL_ACCOUNTS);
   const [completedGroupKeys, setCompletedGroupKeys] = useState<string[]>([]);
   const [groupCurrencies, setGroupCurrencies] = useState<Record<string, string>>({});
+  // A single-account file's own currency, when it can be told from the rows (e.g. UPI means INR)
+  const [fileCurrency, setFileCurrency] = useState<string | null>(null);
   const [sessionImportedTotal, setSessionImportedTotal] = useState(0);
 
   const [normalizedTransactions, setNormalizedTransactions] = useState<NormalizedTransaction[]>([]);
@@ -103,7 +125,7 @@ export default function StatementImportPage() {
   const activeBatchCurrency =
     selectedGroupKey !== ALL_ACCOUNTS
       ? groupCurrencies[selectedGroupKey] || profileCurrency
-      : profileCurrency;
+      : fileCurrency || profileCurrency;
 
   const isMultiAccountBatch = accountGroups.length > 1;
   const currentBatchNum = completedGroupKeys.length + 1;
@@ -138,6 +160,7 @@ export default function StatementImportPage() {
 
     const next = opened.table;
     setTable(next);
+    setFileCurrency(inferStatementCurrency(next.headers, next.rows) ?? null);
     setCompletedGroupKeys([]);
     setSessionImportedTotal(0);
 
@@ -195,7 +218,9 @@ export default function StatementImportPage() {
     }
     setPdfPassword('');
     setPendingPdfFile(null);
-    showCandidates(read.transactions, profileCurrency);
+    const pdfCurrency = currencyFromPaymentRails(read.transactions.map((t) => t.rawDescription)) || profileCurrency;
+    setFileCurrency(pdfCurrency);
+    showCandidates(read.transactions, pdfCurrency);
   };
 
   const handlePdfPasswordSubmit = (e: React.FormEvent) => {
@@ -706,8 +731,8 @@ export default function StatementImportPage() {
             </h2>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto">
               Added <strong>{importedBatchCount} subscription{importedBatchCount === 1 ? '' : 's'}</strong>{' '}
-              from {selectedGroupKey !== ALL_ACCOUNTS ? `account ${selectedGroupKey}` : 'your statement'}. You&apos;ll
-              get a reminder before each one renews.
+              from {selectedGroupKey !== ALL_ACCOUNTS ? `account ${selectedGroupKey}` : 'your statement'}.
+              <ImportReminderLine profile={profile} />
             </p>
             <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
               {hasComparisonData ? (

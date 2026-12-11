@@ -43,22 +43,8 @@ import { withBuiltinPaymentMethods, isBuiltinPaymentMethod } from '@/lib/constan
 import { suggestCategoryForMerchant } from '@/lib/utils/recurringDetector';
 import { AddCategoryModal } from './AddCategoryModal';
 import { REMINDER_DAY_CHOICES, reminderDaysFor, toggleReminderDay as toggleDay } from '@/lib/reminders/preferences';
-import { useReminderStatus } from '@/components/reminders/useReminderStatus';
 import { SavedReminderNotice } from '@/components/reminders/SavedReminderNotice';
-import { BellOff, BellRing } from 'lucide-react';
-import type { ReminderKind } from '@/lib/reminders/status';
-
-/** One line under the date: will Sweep remind about this, before it is even saved? */
-function ReminderStatusLine({ kind, days }: { kind: ReminderKind; days: number[] }) {
-  const status = useReminderStatus(kind, days);
-  const Icon = status.state === 'scheduled' ? BellRing : BellOff;
-  return (
-    <p className="flex items-start gap-2 text-xs text-muted-foreground" data-testid="reminder-status">
-      <Icon className="mt-0.5 w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-      <span>{status.text}</span>
-    </p>
-  );
-}
+import { ReminderStatusLine } from '@/components/reminders/ReminderStatusLine';
 
 interface SubscriptionFormProps {
   initialData?: Subscription;

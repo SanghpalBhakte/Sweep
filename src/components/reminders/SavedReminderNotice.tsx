@@ -25,7 +25,7 @@ export function SavedReminderNotice({
   className?: string;
 }) {
   const { user } = useAuth();
-  const isTrial = Boolean(subscription.is_trial && subscription.trial_end_date);
+  const isTrial = Boolean(subscription.is_trial);
   const status = useReminderStatus(
     isTrial ? 'trial' : 'renewal',
     subscription.reminder_offsets?.length ? subscription.reminder_offsets : DEFAULT_REMINDER_DAYS

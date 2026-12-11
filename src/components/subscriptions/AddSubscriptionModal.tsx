@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { SubscriptionFormData, BillingCycle, ValueRating } from '@/lib/types';
 import { Button } from '../ui/Button';
@@ -9,6 +10,7 @@ import { Select } from '../ui/Select';
 import { SUPPORTED_CURRENCIES } from '@/lib/utils/currency';
 import { X, Plus } from 'lucide-react';
 import { reminderDaysFor } from '@/lib/reminders/preferences';
+import { ReminderStatusLine } from '@/components/reminders/ReminderStatusLine';
 
 interface AddSubscriptionModalProps {
   isOpen: boolean;
@@ -17,6 +19,7 @@ interface AddSubscriptionModalProps {
 
 export function AddSubscriptionModal({ isOpen, onClose }: AddSubscriptionModalProps) {
   const { categories, paymentMethods, profile, addSubscription } = useSubscriptions();
+  const router = useRouter();
 
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -90,7 +93,7 @@ export function AddSubscriptionModal({ isOpen, onClose }: AddSubscriptionModalPr
     setIsSubmitting(true);
     setError(null);
     try {
-      await addSubscription({
+      const saved = await addSubscription({
         name: name.trim(),
         amount: parsedAmount,
         currency,
@@ -108,8 +111,10 @@ export function AddSubscriptionModal({ isOpen, onClose }: AddSubscriptionModalPr
       setName('');
       setAmount('');
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Failed to add subscription.');
+      // The list says whether Sweep will remind about it, with the calendar file
+      router.push(`/subscriptions?saved=${encodeURIComponent(saved.id)}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error && err.message ? err.message : 'Failed to add subscription.');
     } finally {
       setIsSubmitting(false);
     }
@@ -244,9 +249,6 @@ export function AddSubscriptionModal({ isOpen, onClose }: AddSubscriptionModalPr
             <label className="flex items-center justify-between p-3 rounded-xl bg-surface/60 border border-border cursor-pointer hover:bg-surface transition-colors">
               <div className="space-y-0.5">
                 <span className="text-xs font-semibold text-foreground">This is a free trial</span>
-                <p className="text-[11px] text-muted-foreground leading-snug">
-                  We will remind you before the trial ends and you get charged
-                </p>
               </div>
               <input
                 type="checkbox"
@@ -255,6 +257,7 @@ export function AddSubscriptionModal({ isOpen, onClose }: AddSubscriptionModalPr
                 className="w-4 h-4 rounded accent-primary cursor-pointer ml-4 shrink-0"
               />
             </label>
+            <ReminderStatusLine kind={isTrial ? 'trial' : 'renewal'} days={reminderDaysFor(profile)} />
           </div>
 
           {/* Modal Footer */}

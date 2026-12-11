@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import type { Subscription } from '../types';
 import { formatCurrency } from './currency';
-import { getDaysUntil } from './dates';
+import { getDaysUntil, trialEndDate } from './dates';
 
 type IcsSub = Pick<
   Subscription,
@@ -45,8 +45,8 @@ function rrule(sub: IcsSub): string {
  * otherwise the next charge. The form and the saved notice show this before download.
  */
 export function calendarEvent(sub: IcsSub): { title: string; date: string; repeats: boolean } {
-  const trialEnds = Boolean(sub.is_trial && sub.trial_end_date && getDaysUntil(sub.trial_end_date) >= 0);
-  const date = trialEnds ? sub.trial_end_date! : sub.next_renewal_date;
+  const trialEnds = Boolean(sub.is_trial && getDaysUntil(trialEndDate(sub)) >= 0);
+  const date = trialEnds ? trialEndDate(sub) : sub.next_renewal_date;
   const price = formatCurrency(sub.amount, sub.currency);
   const title = trialEnds ? `${sub.name} free trial ends (then ${price})` : `${sub.name} renews (${price})`;
   // A trial ends once; a renewal repeats every cycle
