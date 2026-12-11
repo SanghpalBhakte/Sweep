@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { sendWebPushToUser } from '@/lib/services/serverPushService';
-import { TEST_TTL_SECONDS } from '@/lib/utils/pushReminders';
+import { TEST_TTL_SECONDS } from '@/lib/reminders/schedule';
 
 export async function POST(req: NextRequest) {
   try {

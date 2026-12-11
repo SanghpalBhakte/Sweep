@@ -42,6 +42,7 @@ import { AddPaymentMethodModal } from './AddPaymentMethodModal';
 import { withBuiltinPaymentMethods, isBuiltinPaymentMethod } from '@/lib/constants/paymentMethods';
 import { suggestCategoryForMerchant } from '@/lib/utils/recurringDetector';
 import { AddCategoryModal } from './AddCategoryModal';
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 interface SubscriptionFormProps {
   initialData?: Subscription;
@@ -168,7 +169,7 @@ export function SubscriptionForm({
   const [cancelUrl, setCancelUrl] = useState(initialData?.cancel_url || '');
   const [notes, setNotes] = useState(initialData?.notes || '');
   const [reminderDays, setReminderDays] = useState<number[]>(
-    initialData?.reminder_offsets || [3, 1]
+    initialData?.reminder_offsets || DEFAULT_REMINDER_DAYS
   );
 
   // State synchronization when editing a subscription
@@ -205,7 +206,7 @@ export function SubscriptionForm({
     setValueRating(initialData.value_rating || 'useful');
     setCancelUrl(initialData.cancel_url || '');
     setNotes(initialData.notes || '');
-    setReminderDays(initialData.reminder_offsets || [3, 1]);
+    setReminderDays(initialData.reminder_offsets || DEFAULT_REMINDER_DAYS);
 
     initializedIdRef.current = initialData.id;
   }, [initialData]);

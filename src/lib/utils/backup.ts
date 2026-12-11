@@ -6,6 +6,7 @@ import {
   Subscription,
   BackupValidationResult,
 } from '../types';
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 /**
  * Serializes all user-owned records into a versioned, portable Sift JSON backup structure
@@ -41,7 +42,7 @@ export function generateFullBackupJson(params: {
       next_renewal_date: s.next_renewal_date,
       is_trial: s.is_trial,
       trial_end_date: s.trial_end_date || undefined,
-      reminder_offsets: s.reminder_offsets || [7, 3, 1],
+      reminder_offsets: s.reminder_offsets || DEFAULT_REMINDER_DAYS,
       value_rating: s.value_rating,
       cancel_url: s.cancel_url || undefined,
       notes: s.notes || undefined,
@@ -57,7 +58,7 @@ export function generateFullBackupJson(params: {
     profile: {
       currency_preference: profile?.currency_preference || 'USD',
       theme_preference: profile?.theme_preference || 'paper-ledger',
-      default_reminder_days: profile?.default_reminder_days || [7, 3, 1],
+      default_reminder_days: profile?.default_reminder_days || DEFAULT_REMINDER_DAYS,
       annual_benchmark_percent: profile?.annual_benchmark_percent ?? 16.7,
       category_annual_benchmarks: profile?.category_annual_benchmarks ?? {},
       notifications_enabled: profile?.notifications_enabled !== false,

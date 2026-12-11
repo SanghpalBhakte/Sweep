@@ -14,6 +14,7 @@ import {
   dispatchLocalNotification,
 } from '../lib/utils/notifications';
 import { pushNotificationService } from '../lib/services/pushNotificationService';
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 interface NotificationContextType {
   alerts: AppAlert[];
@@ -96,7 +97,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       enabled: profile?.notifications_enabled !== false,
       notifyRenewals: profile?.notify_renewals !== false,
       notifyTrials: profile?.notify_trials !== false,
-      offsets: profile?.default_reminder_days || [7, 3, 1],
+      offsets: profile?.default_reminder_days || DEFAULT_REMINDER_DAYS,
     };
   }, [profile]);
 

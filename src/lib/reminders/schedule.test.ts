@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildPushPayload,
+  dueReminders,
   findDueReminders,
   formatReminderHour,
   localDateAndHour,
@@ -8,7 +9,7 @@ import {
   reminderText,
   todayInIndia,
   ReminderSub,
-} from './pushReminders';
+} from './schedule';
 
 const base: ReminderSub = {
   id: 's1',
@@ -137,5 +138,39 @@ describe('push payload', () => {
   it('builds the same words from a plain name, for the email subject', () => {
     const fromEmail = reminderText({ sub: { name: 'Netflix' }, kind: 'renewal_3d', daysUntil: 3, targetDate: '2026-10-29' }, '₹649');
     expect(fromEmail).toEqual(reminderText(r, '₹649'));
+  });
+});
+
+describe('dueReminders', () => {
+  const sub = { ...base, next_renewal_date: '2026-10-29' };
+  const at = (iso: string) => new Date(iso);
+
+  it('sends nothing before 9 AM in the person\'s timezone', () => {
+    expect(dueReminders([sub], { timezone: 'Asia/Kolkata' }, at('2026-10-26T03:00:00Z'))).toEqual([]); // 8:30 AM
+    expect(dueReminders([sub], { timezone: 'Asia/Kolkata' }, at('2026-10-26T03:40:00Z'))).toHaveLength(1); // 9:10 AM
+  });
+
+  it('uses their own timezone for the date and the hour', () => {
+    // 9:10 AM in India is still the evening before in New York
+    expect(dueReminders([sub], { timezone: 'America/New_York' }, at('2026-10-26T03:40:00Z'))).toEqual([]);
+    // 9:30 AM in New York on the 26th
+    expect(dueReminders([sub], { timezone: 'America/New_York' }, at('2026-10-26T13:30:00Z'))).toHaveLength(1);
+  });
+
+  it('sends nothing when reminders are turned off', () => {
+    expect(dueReminders([sub], { notifications_enabled: false }, at('2026-10-26T03:40:00Z'))).toEqual([]);
+  });
+
+  it('skips trials when trial reminders are off, and renewals when those are off', () => {
+    const trial = { ...base, id: 't1', is_trial: true, trial_end_date: '2026-10-29' };
+    const now = at('2026-10-26T03:40:00Z');
+    expect(dueReminders([sub, trial], { notify_trials: false }, now).map((r) => r.sub.id)).toEqual(['s1']);
+    expect(dueReminders([sub, trial], { notify_renewals: false }, now).map((r) => r.sub.id)).toEqual(['t1']);
+  });
+
+  it('falls back to India and 3 and 1 days when there is no profile', () => {
+    const now = at('2026-10-26T03:40:00Z');
+    expect(dueReminders([sub], null, now)).toHaveLength(1); // 3 days before
+    expect(dueReminders([{ ...sub, next_renewal_date: '2026-11-02' }], null, now)).toEqual([]); // 7 days before
   });
 });

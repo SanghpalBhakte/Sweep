@@ -6,7 +6,7 @@ import { useNotifications } from '@/context/NotificationContext';
 import { Button } from '@/components/ui/Button';
 import { Portal } from '@/components/ui/Portal';
 import { currentDevice, reminderGuide, type DeviceInfo } from '@/lib/utils/device';
-import { formatReminderHour } from '@/lib/utils/pushReminders';
+import { formatReminderHour } from '@/lib/reminders/schedule';
 import { promptInstall, useCanPromptInstall } from '@/lib/utils/installPrompt';
 import { showErrorToast, showSuccessToast } from '@/lib/toast/toast';
 

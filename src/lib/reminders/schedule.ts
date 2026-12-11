@@ -1,5 +1,5 @@
 import { addDays, format, parseISO } from 'date-fns';
-import { rollForwardRenewalDate } from './dates';
+import { rollForwardRenewalDate } from '@/lib/utils/dates';
 
 /** e.g. renewal_3d, trial_0d: what it is and how many days before */
 export type ReminderKind = `${'renewal' | 'trial'}_${number}d`;
@@ -17,6 +17,7 @@ export interface ReminderSub {
   trial_end_date: string | null;
   status: string;
   reminder_offsets?: number[] | null;
+  cancel_url?: string | null;
 }
 
 export interface DueReminder {
@@ -104,6 +105,32 @@ export function findDueReminders(
     out.push({ sub, kind, targetDate: date, daysUntil });
   }
   return out;
+}
+
+/** The profile fields that decide whether, and on which days, someone is reminded. */
+export interface ReminderProfile {
+  notifications_enabled?: boolean | null;
+  notify_renewals?: boolean | null;
+  notify_trials?: boolean | null;
+  default_reminder_days?: number[] | null;
+  timezone?: string | null;
+}
+
+/**
+ * The reminders to send this person right now, for every channel.
+ * Nothing before 9 AM in their timezone, nothing when they turned reminders off;
+ * otherwise renewals and trial endings due today on one of their reminder days.
+ * A missing profile means the defaults (India, 3 and 1 days before, everything on).
+ */
+export function dueReminders(subs: ReminderSub[], profile: ReminderProfile | null, now: Date): DueReminder[] {
+  if (profile?.notifications_enabled === false) return [];
+  const local = localDateAndHour(now, profile?.timezone);
+  if (local.hour < REMINDER_HOUR) return [];
+  return findDueReminders(subs, local.date, {
+    renewals: profile?.notify_renewals !== false,
+    trials: profile?.notify_trials !== false,
+    defaultDays: profile?.default_reminder_days,
+  });
 }
 
 /** Short reminder text, e.g. "Netflix renews in 3 days". Used for push and email alike. */

@@ -60,6 +60,7 @@ import {
 } from 'lucide-react';
 import { isBuiltinPaymentMethod, withBuiltinPaymentMethods } from '@/lib/constants/paymentMethods';
 import { cn } from '@/lib/utils/cn';
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 type ImportStep = 'upload' | 'account_select' | 'map' | 'review' | 'success';
 type ReviewFilter = 'all' | 'selected' | 'unselected' | 'flagged';
@@ -355,7 +356,7 @@ export default function StatementImportPage() {
           next_renewal_date: nextDate,
           is_trial: false,
           trial_end_date: null,
-          reminder_offsets: profile?.default_reminder_days || [7, 3, 1],
+          reminder_offsets: profile?.default_reminder_days || DEFAULT_REMINDER_DAYS,
           value_rating: item.valueRating,
           payment_method_id: importPaymentMethodId || null,
         });

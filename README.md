@@ -122,7 +122,7 @@ npx vitest
 Sweep utilizes a unified GitHub Actions pipeline ([`.github/workflows/ci.yml`](file:///.github/workflows/ci.yml)) with automated testing and **Vercel** deployment.
 
 ### Why Vercel?
-Vercel is the native runtime platform for Next.js 15 App Router, Server Components, and Edge/Node Route Handlers (`/api/push/*`, `/api/reminders/dispatch`). It requires zero custom build adapters or edge runtime polyfills.
+Vercel is the native runtime platform for Next.js 15 App Router, Server Components, and Edge/Node Route Handlers (`/api/push/*`, `/api/cron/reminders`). It requires zero custom build adapters or edge runtime polyfills.
 
 ### Deployment & CI Architecture
 
@@ -146,7 +146,7 @@ Configure these environment variables in your Vercel Project Settings:
 - `VAPID_PRIVATE_KEY`: Web Push VAPID private key.
 - `VAPID_SUBJECT`: Mailto contact for Web Push (`mailto:support@sweep.app`).
 - `RESEND_API_KEY`: Resend API key for transactional emails.
-- `CRON_SECRET`: Secret header token for triggering `/api/reminders/dispatch`.
+- `CRON_SECRET`: Secret header token for triggering `/api/cron/reminders`.
 
 ---
 

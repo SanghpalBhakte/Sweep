@@ -1,5 +1,6 @@
 import { BillingCycle, SubscriptionFormData, SubscriptionShare } from '../types';
 import { normalizeMonthlyAmount } from '../utils/currency';
+import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 export interface ProductionSubscriptionInsertPayload {
   user_id: string;
@@ -81,7 +82,7 @@ export function buildSubscriptionInsertPayload(
     next_renewal_date: form.next_renewal_date,
     is_trial: Boolean(form.is_trial),
     trial_end_date: form.is_trial && form.trial_end_date ? form.trial_end_date : null,
-    reminder_offsets: Array.isArray(form.reminder_offsets) ? form.reminder_offsets : [3, 1],
+    reminder_offsets: Array.isArray(form.reminder_offsets) ? form.reminder_offsets : DEFAULT_REMINDER_DAYS,
     value_rating: form.value_rating || 'useful',
     cancel_url: form.cancel_url?.trim() || null,
     notes: form.notes?.trim() || null,
