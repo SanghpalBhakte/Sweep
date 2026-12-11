@@ -55,7 +55,7 @@ import {
 } from 'lucide-react';
 import { isBuiltinPaymentMethod, withBuiltinPaymentMethods } from '@/lib/constants/paymentMethods';
 import { cn } from '@/lib/utils/cn';
-import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
+import { reminderDaysFor } from '@/lib/reminders/preferences';
 
 type ImportStep = 'upload' | 'account_select' | 'map' | 'review' | 'success';
 type ReviewFilter = 'all' | 'selected' | 'unselected' | 'flagged';
@@ -255,7 +255,7 @@ export default function StatementImportPage() {
     setIsImporting(true);
     try {
       const options = {
-        reminderDays: profile?.default_reminder_days || DEFAULT_REMINDER_DAYS,
+        reminderDays: reminderDaysFor(profile),
         paymentMethodId: importPaymentMethodId || null,
         today: new Date().toISOString().split('T')[0],
       };

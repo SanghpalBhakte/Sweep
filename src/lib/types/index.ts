@@ -168,13 +168,6 @@ export interface AppAlert {
   status: SubscriptionStatus;
 }
 
-export interface NotificationPreferences {
-  enabled: boolean;
-  notifyRenewals: boolean;
-  notifyTrials: boolean;
-  offsets: number[];
-}
-
 export interface SubscriptionEvent {
   id: string;
   user_id: string;

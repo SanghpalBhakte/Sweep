@@ -42,7 +42,7 @@ import { AddPaymentMethodModal } from './AddPaymentMethodModal';
 import { withBuiltinPaymentMethods, isBuiltinPaymentMethod } from '@/lib/constants/paymentMethods';
 import { suggestCategoryForMerchant } from '@/lib/utils/recurringDetector';
 import { AddCategoryModal } from './AddCategoryModal';
-import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
+import { REMINDER_DAY_CHOICES, reminderDaysFor, toggleReminderDay as toggleDay } from '@/lib/reminders/preferences';
 
 interface SubscriptionFormProps {
   initialData?: Subscription;
@@ -104,7 +104,7 @@ export function SubscriptionForm({
   const [amount, setAmount] = useState<string>(initialData ? String(initialData.amount) : '');
   const [currency, setCurrency] = useState(initialData?.currency || 'USD');
   // New subscriptions start in the user's own currency, not always USD.
-  const { displayCurrency } = useSubscriptions();
+  const { displayCurrency, profile } = useSubscriptions();
   const currencyTouchedRef = useRef(false);
   useEffect(() => {
     if (initialData || currencyTouchedRef.current || !displayCurrency) return;
@@ -168,8 +168,9 @@ export function SubscriptionForm({
   );
   const [cancelUrl, setCancelUrl] = useState(initialData?.cancel_url || '');
   const [notes, setNotes] = useState(initialData?.notes || '');
+  // A new subscription starts from the person's Reminder days in Settings
   const [reminderDays, setReminderDays] = useState<number[]>(
-    initialData?.reminder_offsets || DEFAULT_REMINDER_DAYS
+    initialData?.reminder_offsets || reminderDaysFor(profile)
   );
 
   // State synchronization when editing a subscription
@@ -206,10 +207,10 @@ export function SubscriptionForm({
     setValueRating(initialData.value_rating || 'useful');
     setCancelUrl(initialData.cancel_url || '');
     setNotes(initialData.notes || '');
-    setReminderDays(initialData.reminder_offsets || DEFAULT_REMINDER_DAYS);
+    setReminderDays(initialData.reminder_offsets || reminderDaysFor(profile));
 
     initializedIdRef.current = initialData.id;
-  }, [initialData]);
+  }, [initialData, profile]);
 
   // Service Autocomplete Suggestions State
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
@@ -524,13 +525,7 @@ export function SubscriptionForm({
     }
   };
 
-  const toggleReminderDay = (day: number) => {
-    if (reminderDays.includes(day)) {
-      setReminderDays(reminderDays.filter((d) => d !== day));
-    } else {
-      setReminderDays([...reminderDays, day].sort((a, b) => b - a));
-    }
-  };
+  const toggleReminderDay = (day: number) => setReminderDays(toggleDay(reminderDays, day));
 
   return (
     <>
@@ -1016,7 +1011,7 @@ export function SubscriptionForm({
                 Renewal Alert Offsets (Days prior)
               </label>
               <div className="flex items-center gap-2 flex-wrap">
-                {[7, 3, 1, 0].map((day) => {
+                {REMINDER_DAY_CHOICES.map((day) => {
                   const isSelected = reminderDays.includes(day);
                   return (
                     <button
