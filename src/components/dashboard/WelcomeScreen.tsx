@@ -43,7 +43,7 @@ export function WelcomeScreen({ onRestoreClick }: WelcomeScreenProps) {
           : 'Track recurring payments and see what renews next. Sign in to set up reminders.'}
       </p>
 
-      {/* Three ways to start, so import and sample data are easy to find */}
+      {/* Start here: add your own, or look around with samples first */}
       <div className="w-full space-y-2.5">
         <ButtonLink
           href="/subscriptions/new"
@@ -55,60 +55,59 @@ export function WelcomeScreen({ onRestoreClick }: WelcomeScreenProps) {
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </ButtonLink>
 
-        <ButtonLink
-          href="/subscriptions/import"
-          variant="outline"
-          size="lg"
-          className="w-full justify-center text-sm font-medium py-2.5 gap-2"
-        >
-          <UploadCloud className="w-4 h-4 text-primary" aria-hidden="true" />
-          Import a bank statement
-        </ButtonLink>
-
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
+          variant="outline"
+          size="lg"
           onClick={handleTrySample}
           isLoading={isLoadingSample}
-          className="w-full justify-center text-xs gap-1.5 py-2"
+          className="w-full justify-center text-sm font-medium py-2.5 gap-2"
         >
-          {!isLoadingSample ? <Sparkles className="w-3.5 h-3.5 text-primary" aria-hidden="true" /> : null}
-          Try it with sample data
+          {!isLoadingSample ? <Sparkles className="w-4 h-4 text-primary" aria-hidden="true" /> : null}
+          Explore sample subscriptions
         </Button>
 
-        {onRestoreClick ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onRestoreClick}
-            className="w-full justify-center text-xs text-muted-foreground hover:text-foreground font-normal py-2"
-          >
-            Restore a backup
-          </Button>
-        ) : (
-          <ButtonLink
-            href="/settings#restore"
-            variant="ghost"
-            size="sm"
-            className="w-full justify-center text-xs text-muted-foreground hover:text-foreground font-normal py-2"
-          >
-            Restore a backup
-          </ButtonLink>
-        )}
-        {/* On phones the sidebar (and its Sign In link) is hidden, so give returning users a way in */}
-        {isConfigured && !user ? (
-          <p className="pt-2 text-center text-sm text-muted-foreground">
-            Already have an account?{' '}
+        <ButtonLink
+          href="/subscriptions/import"
+          variant="ghost"
+          size="sm"
+          className="w-full justify-center text-xs gap-1.5 py-2"
+        >
+          <UploadCloud className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+          Import a bank statement
+        </ButtonLink>
+      </div>
+
+      {/* Returning users: their backup or their account, kept out of the way of new ones */}
+      <div className="mt-6 pt-4 w-full border-t border-border/60 text-center text-sm text-muted-foreground space-y-0.5">
+        <p className="text-xs">Returning?</p>
+        <p className="flex flex-wrap items-center justify-center gap-x-3">
+          {onRestoreClick ? (
+            <button
+              type="button"
+              onClick={onRestoreClick}
+              className="inline-flex items-center min-h-[44px] underline underline-offset-4 hover:text-foreground cursor-pointer"
+            >
+              Restore a backup
+            </button>
+          ) : (
+            <Link
+              href="/settings#restore"
+              className="inline-flex items-center min-h-[44px] underline underline-offset-4 hover:text-foreground"
+            >
+              Restore a backup
+            </Link>
+          )}
+          {/* On phones the sidebar (and its Sign In link) is hidden, so give returning users a way in */}
+          {isConfigured && !user ? (
             <Link
               href="/login"
               className="inline-flex items-center min-h-[44px] font-semibold text-foreground underline underline-offset-4"
             >
               Sign in
             </Link>
-          </p>
-        ) : null}
+          ) : null}
+        </p>
       </div>
     </div>
   );

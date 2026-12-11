@@ -138,7 +138,7 @@ export function SubscriptionList({
             className="w-full sm:w-auto gap-1"
           >
             <Sparkles className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            Try with sample data
+            Explore sample subscriptions
           </Button>
         </div>
       </div>
