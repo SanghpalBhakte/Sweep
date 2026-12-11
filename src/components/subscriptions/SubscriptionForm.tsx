@@ -43,12 +43,29 @@ import { withBuiltinPaymentMethods, isBuiltinPaymentMethod } from '@/lib/constan
 import { suggestCategoryForMerchant } from '@/lib/utils/recurringDetector';
 import { AddCategoryModal } from './AddCategoryModal';
 import { REMINDER_DAY_CHOICES, reminderDaysFor, toggleReminderDay as toggleDay } from '@/lib/reminders/preferences';
+import { useReminderStatus } from '@/components/reminders/useReminderStatus';
+import { SavedReminderNotice } from '@/components/reminders/SavedReminderNotice';
+import { BellOff, BellRing } from 'lucide-react';
+import type { ReminderKind } from '@/lib/reminders/status';
+
+/** One line under the date: will Sweep remind about this, before it is even saved? */
+function ReminderStatusLine({ kind, days }: { kind: ReminderKind; days: number[] }) {
+  const status = useReminderStatus(kind, days);
+  const Icon = status.state === 'scheduled' ? BellRing : BellOff;
+  return (
+    <p className="flex items-start gap-2 text-xs text-muted-foreground" data-testid="reminder-status">
+      <Icon className="mt-0.5 w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>{status.text}</span>
+    </p>
+  );
+}
 
 interface SubscriptionFormProps {
   initialData?: Subscription;
   categories: Category[];
   paymentMethods: PaymentMethod[];
-  onSubmit: (data: SubscriptionFormData) => Promise<void>;
+  /** Resolves with the saved subscription when the caller has it, for the reminder notice. */
+  onSubmit: (data: SubscriptionFormData) => Promise<Subscription | void>;
   onDelete?: (id: string) => Promise<void>;
   isEditing?: boolean;
 }
@@ -74,6 +91,8 @@ export function SubscriptionForm({
   const [extraCategories, setExtraCategories] = useState<Category[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  // The last subscription saved with Save & add another, for its reminder notice
+  const [savedSub, setSavedSub] = useState<Subscription | null>(null);
 
   // Available Categories (strictly from database query, including embedded initial relation if present)
   const availableCategories = useMemo(() => {
@@ -439,9 +458,10 @@ export function SubscriptionForm({
 
     setIsSubmitting(true);
     try {
-      await onSubmit(payload);
+      const saved = await onSubmit(payload);
       if (!isEditing) {
-        router.push('/subscriptions');
+        // The list shows whether Sweep will remind about it, and the calendar file
+        router.push(saved ? `/subscriptions?saved=${encodeURIComponent(saved.id)}` : '/subscriptions');
       }
     } catch (err: unknown) {
       const errorMsg =
@@ -458,6 +478,7 @@ export function SubscriptionForm({
 
     setError(null);
     setSuccessNotice(null);
+    setSavedSub(null);
 
     const payload = buildPayload();
     if (!payload) return;
@@ -478,7 +499,8 @@ export function SubscriptionForm({
 
     setIsSubmitting(true);
     try {
-      await onSubmit(payload);
+      const saved = await onSubmit(payload);
+      setSavedSub(saved || null);
 
       // Reset form for next entry
       const savedName = name.trim();
@@ -570,7 +592,9 @@ export function SubscriptionForm({
       </div>
 
       {/* Transient Success Notice */}
-      {successNotice ? (
+      {successNotice && savedSub ? (
+        <SavedReminderNotice subscription={savedSub} message={successNotice} className="animate-in fade-in duration-150" />
+      ) : successNotice ? (
         <div className="p-3 text-xs bg-success-subtle border border-success/30 text-success rounded-lg flex items-center gap-2 animate-in fade-in duration-150">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{successNotice}</span>
@@ -794,6 +818,33 @@ export function SubscriptionForm({
             />
           ) : null}
 
+          {/* Free Trial Toggle */}
+          <div className="p-3 rounded-lg bg-surface/40 border border-border/60 space-y-2.5">
+            <label className="flex items-center gap-2 max-md:min-h-[44px] text-xs font-medium text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isTrial}
+                onChange={(e) => setIsTrial(e.target.checked)}
+                className="w-5 h-5 md:w-4 md:h-4 rounded text-primary border-border accent-primary"
+              />
+              <span>Free trial period</span>
+            </label>
+
+            {isTrial ? (
+              <div className="pl-6 pt-1">
+                <Input
+                  label="Trial Expiration Date *"
+                  type="date"
+                  value={trialEndDate}
+                  onChange={(e) => setTrialEndDate(e.target.value)}
+                  required={isTrial}
+                />
+              </div>
+            ) : null}
+          </div>
+
+          <ReminderStatusLine kind={isTrial ? 'trial' : 'renewal'} days={reminderDays} />
+
           {/* Category & Payment Method */}
           <div className="pt-2 border-t border-border/60">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -905,7 +956,7 @@ export function SubscriptionForm({
           <span>
             {showMoreOptions
               ? 'Hide additional options'
-              : '+ Add notes, trial alerts & details (Optional)'}
+              : '+ Add notes, reminder days & details (Optional)'}
           </span>
           {showMoreOptions ? (
             <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
@@ -955,32 +1006,6 @@ export function SubscriptionForm({
                 <option value="canceled">Canceled</option>
                 <option value="archived">Archived</option>
               </Select>
-            </div>
-
-            {/* Free Trial Toggle */}
-            <div className="p-3 rounded-lg bg-surface/40 border border-border/60 space-y-2.5">
-              <label className="flex items-center gap-2 max-md:min-h-[44px] text-xs font-medium text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isTrial}
-                  onChange={(e) => setIsTrial(e.target.checked)}
-                  className="w-5 h-5 md:w-4 md:h-4 rounded text-primary border-border accent-primary"
-                />
-                <span>Free trial period</span>
-              </label>
-
-              {isTrial ? (
-                <div className="pl-6 pt-1">
-                  <Input
-                    label="Trial Expiration Date *"
-                    type="date"
-                    value={trialEndDate}
-                    onChange={(e) => setTrialEndDate(e.target.value)}
-                    required={isTrial}
-                    helperText="Advance reminder sent before expiration."
-                  />
-                </div>
-              ) : null}
             </div>
 
             {/* Value Tier & Cancellation Link */}

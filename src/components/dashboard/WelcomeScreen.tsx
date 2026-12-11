@@ -38,7 +38,9 @@ export function WelcomeScreen({ onRestoreClick }: WelcomeScreenProps) {
 
       {/* Supporting Line */}
       <p className="text-xs sm:text-sm text-muted-foreground mt-1 mb-8 font-normal leading-relaxed">
-        Keep track of everything you pay for each month, and get a reminder before it renews.
+        {user
+          ? 'Keep track of everything you pay for each month, and get a reminder before it renews.'
+          : 'Track recurring payments and see what renews next. Sign in to set up reminders.'}
       </p>
 
       {/* Three ways to start, so import and sample data are easy to find */}

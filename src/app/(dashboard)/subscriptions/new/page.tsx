@@ -10,9 +10,8 @@ import { SubscriptionScreenErrorFallback } from '@/lib/errors/SubscriptionScreen
 export default function NewSubscriptionPage() {
   const { categories, paymentMethods, addSubscription } = useSubscriptions();
 
-  const handleSubmit = async (data: SubscriptionFormData) => {
-    await addSubscription(data);
-  };
+  // Hand the saved subscription back, so the form can say whether Sweep will remind about it
+  const handleSubmit = (data: SubscriptionFormData) => addSubscription(data);
 
   return (
     <AppErrorBoundary fallback={<SubscriptionScreenErrorFallback title="Unable to open new subscription" />}>

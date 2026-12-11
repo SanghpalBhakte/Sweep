@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSubscriptionIcs } from './calendar';
+import { buildSubscriptionIcs, calendarEvent } from './calendar';
 
 const base = {
   id: 'abc',
@@ -25,11 +25,21 @@ describe('buildSubscriptionIcs', () => {
     expect(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
   });
 
-  it('uses the trial end and the cycle for repeats', () => {
-    const ics = buildSubscriptionIcs({ ...base, is_trial: true, trial_end_date: '2099-01-10', billing_cycle: 'quarterly' });
+  it('puts a trial end on its own date, once', () => {
+    const trial = { ...base, is_trial: true, trial_end_date: '2099-01-10', billing_cycle: 'quarterly' as const };
+    const ics = buildSubscriptionIcs(trial);
     expect(ics).toContain('DTSTART;VALUE=DATE:20990110');
-    expect(ics).toContain('RRULE:FREQ=MONTHLY;INTERVAL=3');
-    expect(ics).toContain('free trial ends');
+    expect(ics).toContain('SUMMARY:Netflix free trial ends (then ₹499)');
+    // "Free trial ends" every quarter would be wrong: it ends once
+    expect(ics).not.toContain('RRULE');
+    expect(calendarEvent(trial)).toEqual({ title: 'Netflix free trial ends (then ₹499)', date: '2099-01-10', repeats: false });
+  });
+
+  it('repeats a yearly renewal every year on the renewal date', () => {
+    const ics = buildSubscriptionIcs({ ...base, billing_cycle: 'yearly', amount: 1300 });
+    expect(ics).toContain('SUMMARY:Netflix renews (₹1\\,300)');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20990305');
+    expect(ics).toContain('RRULE:FREQ=YEARLY');
   });
 
   it('repeats custom cycles every n days', () => {

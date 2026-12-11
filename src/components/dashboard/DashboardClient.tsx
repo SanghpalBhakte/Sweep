@@ -216,7 +216,7 @@ function TrialReviewRow({ sub, displayCurrency, view }: { sub: Subscription; dis
           </p>
         </div>
         <Link
-          href={`/subscriptions/${sub.id}/edit`}
+          href={`/subscriptions/${sub.id}/edit?review=1`}
           className="shrink-0 inline-flex items-center min-h-[44px] text-xs font-semibold text-foreground underline underline-offset-4"
         >
           Review trial

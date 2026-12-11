@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { SubscriptionDetailView } from '@/components/subscriptions/SubscriptionDetailView';
 import { Subscription, SubscriptionFormData } from '@/lib/types';
@@ -14,6 +14,8 @@ import { SubscriptionScreenErrorFallback } from '@/lib/errors/SubscriptionScreen
 export default function EditSubscriptionPage() {
   const params = useParams();
   const router = useRouter();
+  // ?review=1 (Review trial on Overview) opens the read-only detail with its cancel link, not the form
+  const reviewing = useSearchParams()?.get('review') === '1';
   const id = typeof params?.id === 'string' ? params.id : Array.isArray(params?.id) ? params.id[0] : '';
   const { subscriptions, categories, paymentMethods, updateSubscription, deleteSubscription, isLoading: isContextLoading } =
     useSubscriptions();
@@ -73,7 +75,7 @@ export default function EditSubscriptionPage() {
         paymentMethods={paymentMethods}
         onUpdate={handleUpdate}
         onDelete={handleDelete}
-        initialEditMode={true}
+        initialEditMode={!reviewing}
       />
     </AppErrorBoundary>
   );
