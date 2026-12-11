@@ -5,7 +5,7 @@ import { sendDueReminders, type Channel } from '@/lib/reminders/dispatch';
 import { emailChannel, pushChannel, supabaseSentLog } from '@/lib/reminders/adapters';
 
 // Phone and email reminders. Hourly from Supabase pg_cron (see
-// 20261028010000_hourly_push_reminders.sql), with the daily Vercel cron at 03:30 UTC
+// 20261026162510_hourly_push_reminders.sql), with the daily Vercel cron at 03:30 UTC
 // as a backup. Each person gets each reminder once per channel, from 9 AM in their
 // own timezone. A send that fails is given back, so the next hour tries again.
 export const dynamic = 'force-dynamic';
