@@ -24,7 +24,7 @@ import { parsePdfStatement } from '@/lib/utils/pdfParser';
 import { detectRecurringCandidates, isAlreadyTracked } from '@/lib/utils/recurringDetector';
 import { rollForwardRenewalDate } from '@/lib/utils/dates';
 import { parseStatementDate } from '@/lib/utils/statementParsing';
-import { normalizeMonthlyAmount } from '@/lib/utils/currency';
+import { monthlyCost } from '@/lib/subscriptions/cost';
 import dynamic from 'next/dynamic';
 import { StatementDropzone } from '@/components/import/CsvDropzone';
 import { AddPaymentMethodModal } from '@/components/subscriptions/AddPaymentMethodModal';
@@ -400,7 +400,11 @@ export default function StatementImportPage() {
     .reduce(
       (acc, c) =>
         acc +
-        normalizeMonthlyAmount(c.amount, c.billingCycle, c.billingCycle === 'custom' ? c.frequencyDays : undefined),
+        monthlyCost({
+          amount: c.amount,
+          billing_cycle: c.billingCycle,
+          custom_interval_days: c.billingCycle === 'custom' ? c.frequencyDays : null,
+        }),
       0
     );
 

@@ -1,5 +1,5 @@
 import { Category, PaymentMethod, Profile, Subscription } from '../types';
-import { normalizeMonthlyAmount } from '../utils/currency';
+import { monthlyCost } from '../subscriptions/cost';
 
 export const defaultProfile: Profile = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -126,7 +126,7 @@ export const mockSubscriptions: Subscription[] = [
     value_rating: 'essential',
     cancel_url: 'https://one.google.com/settings',
     notes: 'Phone photos back up here.',
-    monthly_amount: normalizeMonthlyAmount(1300, 'yearly'),
+    monthly_amount: monthlyCost({ amount: 1300, billing_cycle: 'yearly' }),
     monthly_alternative_price: 130,
     created_at: '2023-11-15T00:00:00Z',
     updated_at: '2023-11-15T00:00:00Z',

@@ -1,4 +1,4 @@
-import { normalizeMonthlyAmount } from '../utils/currency';
+import { monthlyCost } from '../subscriptions/cost';
 import type { BillingCycle } from '../types';
 
 export interface PresetTier {
@@ -364,8 +364,8 @@ export function studentPlanHint(sub: {
     (x) => /family|duo/i.test(x.name) && x.amount === sub.amount && x.cycle === sub.billing_cycle
   );
   if (sharedTier || /family|duo|student/i.test(sub.description ?? '')) return null;
-  const monthly = normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days ?? undefined);
-  const studentMonthly = normalizeMonthlyAmount(tier.amount, tier.cycle);
+  const monthly = monthlyCost(sub);
+  const studentMonthly = monthlyCost({ amount: tier.amount, billing_cycle: tier.cycle });
   const yearlySaving = Math.round((monthly - studentMonthly) * 12);
   return yearlySaving > 0 ? { tier, yearlySaving } : null;
 }

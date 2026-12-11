@@ -1,5 +1,5 @@
 import { BillingCycle, SubscriptionFormData, SubscriptionShare } from '../types';
-import { normalizeMonthlyAmount } from '../utils/currency';
+import { monthlyCost } from '../subscriptions/cost';
 import { DEFAULT_REMINDER_DAYS } from '@/lib/reminders/schedule';
 
 export interface ProductionSubscriptionInsertPayload {
@@ -55,11 +55,7 @@ export function buildSubscriptionInsertPayload(
   userId: string,
   form: SubscriptionFormData
 ): ProductionSubscriptionInsertPayload {
-  const monthlyAmount = normalizeMonthlyAmount(
-    form.amount,
-    form.billing_cycle,
-    form.custom_interval_days
-  );
+  const monthlyAmount = monthlyCost({ amount: form.amount, billing_cycle: form.billing_cycle, custom_interval_days: form.custom_interval_days });
 
   return {
     user_id: userId,
@@ -107,7 +103,7 @@ export function buildSubscriptionUpdatePayload(
     updates.custom_interval_days !== undefined
       ? updates.custom_interval_days || undefined
       : existing.custom_interval_days || undefined;
-  const monthlyAmount = normalizeMonthlyAmount(amount, billingCycle, customDays);
+  const monthlyAmount = monthlyCost({ amount, billing_cycle: billingCycle, custom_interval_days: customDays });
 
   const payload: ProductionSubscriptionUpdatePayload = {
     updated_at: new Date().toISOString(),

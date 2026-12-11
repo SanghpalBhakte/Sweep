@@ -4,7 +4,8 @@
 // =============================================================================
 
 import { Category, Subscription } from '../types';
-import { convertCurrency, formatCurrency, normalizeMonthlyAmount } from './currency';
+import { formatCurrency } from './currency';
+import { chargeAmount, monthlyCost, type CostView } from '../subscriptions/cost';
 import { getDaysUntil, formatDate } from './dates';
 import { DEFAULT_OFFLINE_RATES } from '../services/exchangeRateService';
 
@@ -99,13 +100,11 @@ export function generateSubscriptionHealthActions(
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): SubscriptionHealthSummary {
   const activeSubs = subscriptions.filter((s) => s.status === 'active');
+  const view: CostView = { currency: targetCurrency, rates };
   const items: HealthActionItem[] = [];
 
   const totalMonthlySpend = activeSubs.reduce((acc, s) => {
-    const rawMonthly =
-      s.monthly_amount ||
-      normalizeMonthlyAmount(s.amount, s.billing_cycle, s.custom_interval_days);
-    return acc + convertCurrency(rawMonthly, s.currency || 'USD', targetCurrency, rates);
+    return acc + monthlyCost(s, view);
   }, 0);
 
   let potentialMonthlySavings = 0;
@@ -118,12 +117,7 @@ export function generateSubscriptionHealthActions(
     .forEach((sub) => {
       const targetDate = sub.trial_end_date || sub.next_renewal_date;
       const daysUntil = getDaysUntil(targetDate);
-      const convertedMonthly = convertCurrency(
-        sub.monthly_amount || normalizeMonthlyAmount(sub.amount, sub.billing_cycle),
-        sub.currency || 'USD',
-        targetCurrency,
-        rates
-      );
+      const convertedMonthly = monthlyCost(sub, view);
 
       if (daysUntil <= 7) {
         items.push({
@@ -158,12 +152,7 @@ export function generateSubscriptionHealthActions(
   activeSubs
     .filter((s) => s.value_rating === 'cancel_candidate')
     .forEach((sub) => {
-      const convertedMonthly = convertCurrency(
-        sub.monthly_amount || normalizeMonthlyAmount(sub.amount, sub.billing_cycle),
-        sub.currency || 'USD',
-        targetCurrency,
-        rates
-      );
+      const convertedMonthly = monthlyCost(sub, view);
       potentialMonthlySavings += convertedMonthly;
 
       items.push({
@@ -198,18 +187,8 @@ export function generateSubscriptionHealthActions(
         !s.price_hike_reviewed_at
     )
     .forEach((sub) => {
-      const oldMonthly = convertCurrency(
-        normalizeMonthlyAmount(sub.previous_amount!, sub.billing_cycle),
-        sub.currency || 'USD',
-        targetCurrency,
-        rates
-      );
-      const newMonthly = convertCurrency(
-        sub.monthly_amount || normalizeMonthlyAmount(sub.amount, sub.billing_cycle),
-        sub.currency || 'USD',
-        targetCurrency,
-        rates
-      );
+      const oldMonthly = monthlyCost({ ...sub, amount: sub.previous_amount! }, view);
+      const newMonthly = monthlyCost(sub, view);
       const monthlyDelta = Math.max(0, Math.round((newMonthly - oldMonthly) * 100) / 100);
       const percentageIncrease = Math.round(((sub.amount - sub.previous_amount!) / sub.previous_amount!) * 100);
 
@@ -241,12 +220,7 @@ export function generateSubscriptionHealthActions(
     .forEach((sub) => {
       const daysUntil = getDaysUntil(sub.next_renewal_date);
       if (daysUntil >= 0 && daysUntil <= 30) {
-        const convertedAnnual = convertCurrency(
-          sub.amount,
-          sub.currency || 'USD',
-          targetCurrency,
-          rates
-        );
+        const convertedAnnual = chargeAmount(sub, view);
 
         items.push({
           id: `health-annual-${sub.id}`,
@@ -275,12 +249,7 @@ export function generateSubscriptionHealthActions(
   activeSubs
     .filter((s) => s.value_rating === 'rarely_used' && !s.is_trial)
     .forEach((sub) => {
-      const convertedMonthly = convertCurrency(
-        sub.monthly_amount || normalizeMonthlyAmount(sub.amount, sub.billing_cycle),
-        sub.currency || 'USD',
-        targetCurrency,
-        rates
-      );
+      const convertedMonthly = monthlyCost(sub, view);
 
       items.push({
         id: `health-rarely-${sub.id}`,
@@ -316,7 +285,7 @@ export function generateSubscriptionHealthActions(
     .forEach((sub) => {
       const daysUntil = getDaysUntil(sub.next_renewal_date);
       if (daysUntil >= 0 && daysUntil <= 2) {
-        const converted = convertCurrency(sub.amount, sub.currency || 'USD', targetCurrency, rates);
+        const converted = chargeAmount(sub, view);
 
         items.push({
           id: `health-imminent-${sub.id}`,
@@ -350,9 +319,7 @@ export function generateSubscriptionHealthActions(
 
     if (matchedSubs.length >= 2) {
       const combinedMonthly = matchedSubs.reduce((acc, s) => {
-        const rawMonthly =
-          s.monthly_amount || normalizeMonthlyAmount(s.amount, s.billing_cycle, s.custom_interval_days);
-        return acc + convertCurrency(rawMonthly, s.currency || 'USD', targetCurrency, rates);
+        return acc + monthlyCost(s, view);
       }, 0);
 
       items.push({
@@ -401,9 +368,7 @@ export function generateSubscriptionHealthActions(
 
       if (!alreadyCoveredInCluster) {
         const combinedMonthly = subs.reduce((acc, s) => {
-          const rawMonthly =
-            s.monthly_amount || normalizeMonthlyAmount(s.amount, s.billing_cycle, s.custom_interval_days);
-          return acc + convertCurrency(rawMonthly, s.currency || 'USD', targetCurrency, rates);
+          return acc + monthlyCost(s, view);
         }, 0);
 
         items.push({
@@ -437,12 +402,7 @@ export function generateSubscriptionHealthActions(
   // ---------------------------------------------------------------------------
   if (activeSubs.length >= 3 && totalMonthlySpend >= 40) {
     activeSubs.forEach((sub) => {
-      const subMonthly = convertCurrency(
-        sub.monthly_amount || normalizeMonthlyAmount(sub.amount, sub.billing_cycle),
-        sub.currency || 'USD',
-        targetCurrency,
-        rates
-      );
+      const subMonthly = monthlyCost(sub, view);
       const sharePercent = Math.round((subMonthly / totalMonthlySpend) * 100);
 
       if (sharePercent >= 28) {

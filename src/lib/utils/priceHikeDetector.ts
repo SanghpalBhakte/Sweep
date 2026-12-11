@@ -4,7 +4,8 @@
 // =============================================================================
 
 import { CancellationReason, PriceHikeAlert, Subscription } from '../types';
-import { convertCurrency, formatCurrency, normalizeMonthlyAmount } from './currency';
+import { convertCurrency, formatCurrency } from './currency';
+import { monthlyCost } from '../subscriptions/cost';
 import { formatDate, getDaysUntil } from './dates';
 import { DEFAULT_OFFLINE_RATES } from '../services/exchangeRateService';
 
@@ -127,8 +128,8 @@ export function detectPriceHikes(
           new Date(sub.price_hike_reviewed_at) >= new Date(sub.updated_at || sub.created_at)
       );
 
-      const oldMonthly = normalizeMonthlyAmount(sub.previous_amount, sub.billing_cycle);
-      const newMonthly = normalizeMonthlyAmount(sub.amount, sub.billing_cycle);
+      const oldMonthly = monthlyCost({ ...sub, amount: sub.previous_amount });
+      const newMonthly = monthlyCost(sub);
       const monthlyDelta = Math.round((newMonthly - oldMonthly) * 100) / 100;
       const percentageIncrease = Math.round(((sub.amount - sub.previous_amount) / sub.previous_amount) * 100);
 

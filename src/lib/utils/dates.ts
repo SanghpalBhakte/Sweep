@@ -94,11 +94,7 @@ export function rollForwardRenewalDate(
   const base = startOfDay(today);
   if (Number.isNaN(original.getTime()) || !isBefore(original, base)) return dateStr;
 
-  const stepFor = (k: number): Date => {
-    if (cycle === 'custom') return addDays(original, k * Math.max(1, customDays || 30));
-    const months = cycle === 'yearly' ? 12 : cycle === 'quarterly' ? 3 : 1;
-    return addMonths(original, k * months);
-  };
+  const stepFor = (k: number): Date => addCycles(original, cycle, customDays, k);
 
   let k = 1;
   let next = stepFor(k);
@@ -108,4 +104,20 @@ export function rollForwardRenewalDate(
     next = stepFor(k);
   }
   return format(next, 'yyyy-MM-dd');
+}
+
+/**
+ * The date k billing cycles after start. Always counted from start, so month ends
+ * do not drift (Jan 31 + 2 months is Mar 31, not Mar 28). A custom cycle without
+ * a day count is treated as 30 days.
+ */
+export function addCycles(
+  start: Date,
+  cycle: 'monthly' | 'quarterly' | 'yearly' | 'custom',
+  customDays: number | null | undefined,
+  k: number
+): Date {
+  if (cycle === 'custom') return addDays(start, k * Math.max(1, customDays || 30));
+  const months = cycle === 'yearly' ? 12 : cycle === 'quarterly' ? 3 : 1;
+  return addMonths(start, k * months);
 }

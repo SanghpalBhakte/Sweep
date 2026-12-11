@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { format } from 'date-fns';
+import { addDays, format } from 'date-fns';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import { InstallCard } from '@/components/pwa/InstallCard';
@@ -13,14 +13,26 @@ import { ButtonLink } from '@/components/ui/Button';
 import { AnimatedCurrency } from '@/components/ui/AnimatedCurrency';
 import { Subscription } from '@/lib/types';
 import {
-  convertCurrency,
   formatCurrency,
   formatCycle,
-  normalizeMonthlyAmount,
 } from '@/lib/utils/currency';
 import { formatShortDate, getCountdownBadge, getDaysUntil } from '@/lib/utils/dates';
+import { chargeAmount, chargesBetween, monthlyCost, type CostSub, type CostView } from '@/lib/subscriptions/cost';
 import { Plus, UploadCloud, ChevronRight, CheckCircle2, WalletCards } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+
+/**
+ * What these subscriptions charge (your part) from `fromDays` to `toDays` days from today,
+ * counting a weekly plan every week it repeats.
+ */
+function chargedWithin(subs: CostSub[], fromDays: number, toDays: number, view: CostView): number {
+  const today = new Date();
+  return subs.reduce(
+    (sum, s) =>
+      sum + chargesBetween(s, addDays(today, fromDays), addDays(today, toDays), view).reduce((a, c) => a + c.amount, 0),
+    0
+  );
+}
 
 const RestoreModal = dynamic(
   () => import('@/components/backup/RestoreModal').then((m) => m.RestoreModal),
@@ -183,19 +195,19 @@ export function DashboardClient() {
     [subscriptions]
   );
 
+  const view: CostView = useMemo(
+    () => ({ currency: targetCurrency, rates: exchangeRates.rates }),
+    [targetCurrency, exchangeRates.rates]
+  );
+
   // Next 7 days total (charges due today through a week from now)
   const next7 = useMemo(() => {
     const due = activeSubscriptions.filter((s) => {
       const days = getDaysUntil(s.next_renewal_date);
       return days >= 0 && days <= 7;
     });
-    const total = due.reduce(
-      (sum, s) =>
-        sum + convertCurrency(s.amount, s.currency || 'USD', targetCurrency, exchangeRates.rates),
-      0
-    );
-    return { count: due.length, total };
-  }, [activeSubscriptions, targetCurrency, exchangeRates.rates]);
+    return { count: due.length, total: chargedWithin(due, 0, 7, view) };
+  }, [activeSubscriptions, view]);
 
   // Statement sections, in date order: overdue, this week, later this month, later
   const groups = useMemo(() => {
@@ -223,13 +235,14 @@ export function DashboardClient() {
         key,
         title: titles[key],
         items: buckets[key],
-        total: buckets[key].reduce(
-          (sum, s) =>
-            sum + convertCurrency(s.amount, s.currency || 'USD', targetCurrency, exchangeRates.rates),
-          0
-        ),
+        total:
+          key === 'week'
+            ? chargedWithin(buckets.week, 0, 7, view)
+            : key === 'month'
+              ? chargedWithin(buckets.month, 8, 30, view)
+              : buckets[key].reduce((sum, s) => sum + chargeAmount(s, view), 0),
       }));
-  }, [activeSubscriptions, targetCurrency, exchangeRates.rates]);
+  }, [activeSubscriptions, view]);
 
   const overdueGroup = groups.find((g) => g.key === 'overdue');
   const weekGroup = groups.find((g) => g.key === 'week');
@@ -243,15 +256,9 @@ export function DashboardClient() {
     () =>
       activeSubscriptions.map((sub) => ({
         sub,
-        monthly: convertCurrency(
-          sub.monthly_amount ||
-            normalizeMonthlyAmount(sub.amount, sub.billing_cycle, sub.custom_interval_days),
-          sub.currency || 'USD',
-          targetCurrency,
-          exchangeRates.rates
-        ),
+        monthly: monthlyCost(sub, view),
       })),
-    [activeSubscriptions, targetCurrency, exchangeRates.rates]
+    [activeSubscriptions, view]
   );
 
   const share = (monthly: number) =>
