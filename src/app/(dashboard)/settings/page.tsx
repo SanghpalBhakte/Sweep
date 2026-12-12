@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import { ReminderSettings, useReminderDraft } from '@/components/reminders/ReminderSettings';
+import { BringInSettingsCard } from '@/components/account/BringInSettingsCard';
 import { createClient } from '@/lib/supabase/client';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
@@ -279,6 +280,9 @@ export default function SettingsPage() {
           Currency, reminders, backups, and how Sweep looks.
         </p>
       </div>
+
+      {/* Signed in with Guest subscriptions still on this browser: Bring in stays available */}
+      <BringInSettingsCard />
 
       {/* Guests had no way to find sign in on mobile, so show it here for everyone */}
       {!user && isConfigured ? (
