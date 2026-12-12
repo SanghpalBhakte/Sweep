@@ -22,8 +22,8 @@ describe('BringInPanel', () => {
   it('asks first, names what is left out, and says the Guest copy goes', () => {
     const t = text(renderToString(<BringInPanel bring={bring()} onNotNow={() => {}} />));
     expect(t).toContain('Bring your 2 subscriptions from this browser into your account?');
-    expect(t).toContain('Already in your account, so left out: Spotify Premium.');
-    expect(t).toContain("removed from this browser's Guest list");
+    expect(t).toContain('Already in your account, so not copied: Spotify Premium.');
+    expect(t).toContain("this browser's Guest list is cleared, including the ones not copied");
     expect(t).toContain('Bring in 1');
     expect(t).toContain('Not now');
   });

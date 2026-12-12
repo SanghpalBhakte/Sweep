@@ -62,20 +62,40 @@ export async function bringIn(guest: SubscriptionStore, account: SubscriptionSto
   const [guestSubs, accountSubs] = await Promise.all([guest.subscriptions(), account.subscriptions()]);
   const { toCopy, skipped } = planBringIn(guestSubs, accountSubs);
 
-  const categoryIds = await linkCategories(guest, account, toCopy);
-  const paymentMethodIds = await linkPaymentMethods(guest, account, toCopy);
+  const [guestCategories, accountCategories, guestMethods, accountMethods] = await Promise.all([
+    guest.categories(),
+    account.categories(),
+    guest.paymentMethods(),
+    account.paymentMethods(),
+  ]);
+  const categoryIds = await linkByKey(
+    guestCategories,
+    accountCategories,
+    toCopy.map((s) => s.category_id),
+    (c: Category) => categorySlug(c.name, c.slug),
+    (c) => account.addCategory({ name: c.name, slug: categorySlug(c.name, c.slug), color: c.color, icon: c.icon })
+  );
+  const paymentMethodIds = await linkByKey(
+    guestMethods,
+    accountMethods,
+    toCopy.map((s) => s.payment_method_id),
+    (m: PaymentMethod) => `${m.name.trim().toLowerCase()}|${m.type}`,
+    (m) => account.addPaymentMethod({ name: m.name, type: m.type, last4: m.last4, color: m.color })
+  );
 
   const added: Subscription[] = [];
   const failed: Subscription[] = [];
   for (const sub of toCopy) {
+    const categoryId = sub.category_id ? categoryIds.get(sub.category_id) : null;
+    const paymentMethodId = sub.payment_method_id ? paymentMethodIds.get(sub.payment_method_id) : null;
+    // A category or payment method that couldn't be made counts as a failed copy, so
+    // nothing of the Guest's is removed and the next Bring in tries again
+    if (categoryId === undefined || paymentMethodId === undefined) {
+      failed.push(sub);
+      continue;
+    }
     try {
-      added.push(
-        await account.addSubscription({
-          ...formOf(sub),
-          category_id: sub.category_id ? categoryIds.get(sub.category_id) ?? null : null,
-          payment_method_id: sub.payment_method_id ? paymentMethodIds.get(sub.payment_method_id) ?? null : null,
-        })
-      );
+      added.push(await account.addSubscription({ ...formOf(sub), category_id: categoryId, payment_method_id: paymentMethodId }));
     } catch {
       failed.push(sub);
     }
@@ -92,48 +112,36 @@ function formOf(sub: Subscription): SubscriptionFormData {
   return form;
 }
 
-/** Guest category id → account category id, matched by slug; a missing one is created. */
-async function linkCategories(guest: SubscriptionStore, account: SubscriptionStore, subs: Subscription[]) {
-  const used = new Set(subs.map((s) => s.category_id).filter(Boolean) as string[]);
-  const ids = new Map<string, string>();
-  if (used.size === 0) return ids;
-  const [mine, theirs] = await Promise.all([guest.categories(), account.categories()]);
-  const bySlug = new Map(theirs.map((c) => [categorySlug(c.name, c.slug), c] as const));
-  for (const cat of mine.filter((c: Category) => used.has(c.id))) {
-    const slug = categorySlug(cat.name, cat.slug);
-    let match = bySlug.get(slug);
-    if (!match) {
-      try {
-        match = await account.addCategory({ name: cat.name, slug, color: cat.color, icon: cat.icon });
-        bySlug.set(slug, match);
-      } catch {
-        continue; // saved uncategorised rather than not at all
-      }
+/**
+ * Guest id → account id for the categories or payment methods these subscriptions use,
+ * matched by key and created in the account when missing. One that can't be made is left
+ * out of the map, so its subscriptions count as failed. An id the Guest no longer has maps to null.
+ */
+async function linkByKey<T extends { id: string }>(
+  mine: T[],
+  theirs: T[],
+  usedIds: (string | null | undefined)[],
+  keyOf: (item: T) => string,
+  create: (item: T) => Promise<T>
+): Promise<Map<string, string | null>> {
+  const ids = new Map<string, string | null>();
+  const byKey = new Map(theirs.map((t) => [keyOf(t), t] as const));
+  for (const id of new Set(usedIds.filter(Boolean) as string[])) {
+    const item = mine.find((m) => m.id === id);
+    if (!item) {
+      ids.set(id, null);
+      continue;
     }
-    ids.set(cat.id, match.id);
-  }
-  return ids;
-}
-
-/** Guest payment method id → account one, matched by name and type; a missing one is created. */
-async function linkPaymentMethods(guest: SubscriptionStore, account: SubscriptionStore, subs: Subscription[]) {
-  const used = new Set(subs.map((s) => s.payment_method_id).filter(Boolean) as string[]);
-  const ids = new Map<string, string>();
-  if (used.size === 0) return ids;
-  const keyOf = (m: PaymentMethod) => `${m.name.trim().toLowerCase()}|${m.type}`;
-  const [mine, theirs] = await Promise.all([guest.paymentMethods(), account.paymentMethods()]);
-  const byKey = new Map(theirs.map((m) => [keyOf(m), m] as const));
-  for (const method of mine.filter((m) => used.has(m.id))) {
-    let match = byKey.get(keyOf(method));
+    let match = byKey.get(keyOf(item));
     if (!match) {
       try {
-        match = await account.addPaymentMethod({ name: method.name, type: method.type, last4: method.last4, color: method.color });
-        byKey.set(keyOf(match), match);
+        match = await create(item);
+        byKey.set(keyOf(item), match);
       } catch {
         continue;
       }
     }
-    ids.set(method.id, match.id);
+    ids.set(id, match.id);
   }
   return ids;
 }

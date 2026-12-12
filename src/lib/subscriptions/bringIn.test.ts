@@ -106,6 +106,22 @@ describe('bringIn', () => {
   });
 });
 
+describe('bringIn when a category cannot be made', () => {
+  it('counts that subscription as failed and removes nothing', async () => {
+    const { storage, guest } = await guestWith();
+    const own = await guest.addCategory({ name: 'Dummy Hobbies' });
+    await guest.addSubscription(form('Dummy Club', { category_id: own.id }));
+    const account = fakeAccount();
+    (account.store as unknown as { addCategory: () => Promise<never> }).addCategory = async () => {
+      throw new Error('offline');
+    };
+    const result = await bringIn(guest, account.store, storage);
+    expect(result.failed.map((s) => s.name)).toEqual(['Dummy Club']);
+    expect(account.subs).toEqual([]);
+    expect((await guest.subscriptions()).map((s) => s.name)).toEqual(['Dummy Club']);
+  });
+});
+
 describe('asked once', () => {
   it('is remembered per account on this browser', () => {
     const storage = memoryStorage();

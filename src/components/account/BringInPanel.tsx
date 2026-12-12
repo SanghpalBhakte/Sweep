@@ -9,7 +9,7 @@ const names = (subs: { name: string }[]) => subs.map((s) => s.name).join(', ');
 
 /** The Bring in question and its result, shared by the sign-in offer and Settings. */
 export function BringInPanel({ bring, onNotNow }: { bring: BringIn; onNotNow?: () => void }) {
-  const { plan, guestSubs, running, result, run } = bring;
+  const { plan, guestSubs, running, result, error, run } = bring;
 
   if (result) {
     return (
@@ -40,12 +40,16 @@ export function BringInPanel({ bring, onNotNow }: { bring: BringIn; onNotNow?: (
       </p>
       {plan.skipped.length > 0 ? (
         <p className="text-xs text-muted-foreground">
-          Already in your account, so left out: {names(plan.skipped)}.
+          Already in your account, so not copied: {names(plan.skipped)}.
         </p>
       ) : null}
       <p className="text-xs text-muted-foreground">
-        Once they are saved to your account, they are removed from this browser&apos;s Guest list.
+        Once every copy is saved, this browser&apos;s Guest list is cleared
+        {plan.skipped.length > 0 ? ', including the ones not copied' : ''}.
       </p>
+      {error ? (
+        <p className="text-xs text-danger">Something went wrong. Nothing was removed from this browser; try again.</p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" disabled={running} onClick={run}>
           {running ? 'Bringing in…' : plan.toCopy.length > 0 ? `Bring in ${plan.toCopy.length}` : 'Bring in'}
