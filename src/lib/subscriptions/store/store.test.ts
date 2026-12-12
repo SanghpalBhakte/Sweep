@@ -216,6 +216,21 @@ describe('Account store', () => {
     expect(supabase.tables.profiles[0]).toMatchObject({ currency_preference: 'INR', timezone: 'Asia/Kolkata' });
   });
 
+  it('saves the Annual benchmark and its category overrides, and sends them only when changed', async () => {
+    const supabase = fakeSupabase({ profiles: [] });
+    const store = accountStore(supabase, user, memoryStorage());
+    await store.updateProfile({ currency_preference: 'INR' });
+    await store.updateProfile({ annual_benchmark_percent: 20, category_annual_benchmarks: { cat1: 25 } });
+    const upserts = supabase.calls.filter((c) => c.op === 'upsert').map((c) => c.payload ?? {});
+    expect('annual_benchmark_percent' in upserts[0]).toBe(false);
+    expect('category_annual_benchmarks' in upserts[0]).toBe(false);
+    expect(supabase.tables.profiles[0]).toMatchObject({
+      annual_benchmark_percent: 20,
+      category_annual_benchmarks: { cat1: 25 },
+    });
+    expect(await store.profile()).toMatchObject({ annual_benchmark_percent: 20 });
+  });
+
   it("clears only this person's rows and device copy", async () => {
     const storage = memoryStorage({ sweep_subscriptions_v1: [{ id: 'guest-1', user_id: GUEST_ID }] });
     const supabase = fakeSupabase({ subscriptions: [sub(), sub({ id: 'other', user_id: 'user-2' })] });

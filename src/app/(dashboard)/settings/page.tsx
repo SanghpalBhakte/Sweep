@@ -113,6 +113,13 @@ export default function SettingsPage() {
   const [categoryBenchmarks, setCategoryBenchmarks] = useState<Record<string, number>>(
     profile?.category_annual_benchmarks || {}
   );
+  // The profile can arrive after first render; without this a save would write the defaults back
+  useEffect(() => {
+    if (profile?.annual_benchmark_percent) setAnnualBenchmark(profile.annual_benchmark_percent);
+  }, [profile?.annual_benchmark_percent]);
+  useEffect(() => {
+    if (profile?.category_annual_benchmarks) setCategoryBenchmarks(profile.category_annual_benchmarks);
+  }, [profile?.category_annual_benchmarks]);
   const reminders = useReminderDraft();
   const [isSaving, setIsSaving] = useState(false);
   const [highlightBenchmarks, setHighlightBenchmarks] = useState(false);

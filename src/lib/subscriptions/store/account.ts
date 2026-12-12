@@ -261,6 +261,12 @@ export function accountStore(supabase: SupabaseTables, user: User, storage: Devi
         // Only when changed, so a profile read from the sign-in alone can't blank them
         ...(updates.timezone !== undefined && { timezone: updates.timezone }),
         ...(updates.upi_id !== undefined && { upi_id: updates.upi_id || null }),
+        ...(updates.annual_benchmark_percent !== undefined && {
+          annual_benchmark_percent: updates.annual_benchmark_percent,
+        }),
+        ...(updates.category_annual_benchmarks !== undefined && {
+          category_annual_benchmarks: updates.category_annual_benchmarks,
+        }),
         updated_at: updated.updated_at,
       });
       if (error) throw failed('profile save', error, 'Failed to save your settings.');
