@@ -187,6 +187,17 @@ export default function InsightsPage() {
         </div>
       </div>
 
+      <p className="max-w-2xl font-serif text-[17px] sm:text-xl leading-snug text-foreground">
+        Your monthly equivalent is {formatMoney(stats.monthlyTotal, currency)}
+        {topSubscriptions[0]
+          ? `, and ${topSubscriptions[0].subscription.name} is ${topSubscriptions[0].percentageOfTotal}% of it`
+          : ''}
+        .{' '}
+        {upcoming30Days.length === 0
+          ? 'Nothing is due in the next 30 days.'
+          : `${upcoming30Days.length} charge${upcoming30Days.length === 1 ? ' is' : 's are'} due in the next 30 days.`}
+      </p>
+
       {/* 1. Summary: one statement, not four boxes */}
       <section
         aria-label="Spending summary"
