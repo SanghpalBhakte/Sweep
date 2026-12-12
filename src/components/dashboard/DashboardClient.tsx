@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { addDays, format, parseISO } from 'date-fns';
@@ -270,6 +270,10 @@ export function DashboardClient() {
   const showTurnOnReminders = useShowTurnOnReminders(subscriptions.length > 0, Boolean(user));
 
   const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
+  // Today in the person's own timezone. Set after load: the server's date can differ,
+  // which made the page's text disagree with what the browser rendered (React error 418).
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [period, setPeriod] = useState<'monthly' | 'yearly'>('monthly');
 
@@ -437,7 +441,6 @@ export function DashboardClient() {
     Boolean(sub.currency) && sub.currency!.toUpperCase() !== targetCurrency.toUpperCase();
 
   const heroValue = period === 'monthly' ? stats.monthlyTotal : stats.yearlyProjected;
-  const now = new Date();
 
   // Zero-subscription state
   if (!isLoading && subscriptions.length === 0) {
@@ -501,7 +504,7 @@ export function DashboardClient() {
         <div className="max-sm:sr-only">
           <h1 className="font-serif text-2xl lg:text-[1.75rem] leading-tight tracking-tight">Overview</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {format(now, 'EEEE, d MMMM')}
+            {now ? format(now, 'EEEE, d MMMM') : '\u00a0'}
             {!isLoading ? ` · ${activeSubscriptions.length} active` : ''}
           </p>
         </div>
@@ -529,9 +532,9 @@ export function DashboardClient() {
         <div className="paper-sheet lg:col-span-7">
           <section aria-label="Spending statement" className="paper px-5 sm:px-8 pt-10 pb-10">
             <header className="flex flex-col items-center gap-1 text-center">
-              <h2 className="ink-label">Statement · {format(now, 'MMM yyyy')}</h2>
+              <h2 className="ink-label">Statement{now ? ` · ${format(now, 'MMM yyyy')}` : ''}</h2>
               <p className="font-mono text-xs text-muted-foreground">
-                Printed {format(now, 'd MMM')} · {activeSubscriptions.length} subscription
+                {now ? `Printed ${format(now, 'd MMM')} · ` : ''}{activeSubscriptions.length} subscription
                 {activeSubscriptions.length === 1 ? '' : 's'}
               </p>
             </header>
