@@ -1,0 +1,3 @@
+# Bring Guest data into an account by asking, copying, then removing
+
+A Guest who signed in to set up reminders found an empty account, so the subscriptions they had just added were never reminded. On the first sign-in on a browser holding Guest data, Sweep offers once to copy those subscriptions into the account. It skips any whose name loosely matches one the account already has (the same rule as for a statement Candidate) and lists them by name, and it removes the Guest copy only after every copy has saved. We ask rather than copy silently because a shared browser can hold someone else's Guest data. We match on names because two copies of one service double every total. We remove the Guest copy afterwards so that no two copies drift apart.
