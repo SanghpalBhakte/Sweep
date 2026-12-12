@@ -4,13 +4,18 @@ import { mockSubscriptions } from '@/lib/mock/sampleData';
 import { rollForwardRenewalDate } from '@/lib/utils/dates';
 
 /**
- * Renewal dates that already passed move to the next cycle, so totals, the
+ * A trial's next Charge is its Trial end. Renewal dates that already passed move to the next cycle, so totals, the
  * "this week" list and reminders keep working. The reminder cron saves the new
  * dates to the database; stores only fix them for display and the device copy.
  */
 export function rollRenewalsForward(subs: Subscription[]): { subscriptions: Subscription[]; changed: boolean } {
   let changed = false;
   const subscriptions = subs.map((s) => {
+    // A trial's first Charge is on its Trial end. Records saved before that rule could have
+    // the two apart; show them together without counting it as a change to save.
+    if (s.is_trial && s.trial_end_date && s.next_renewal_date !== s.trial_end_date) {
+      return { ...s, next_renewal_date: s.trial_end_date };
+    }
     if (s.status !== 'active' || s.is_trial || !s.next_renewal_date) return s;
     const next = rollForwardRenewalDate(s.next_renewal_date, s.billing_cycle, s.custom_interval_days);
     if (next === s.next_renewal_date) return s;

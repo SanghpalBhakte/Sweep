@@ -119,7 +119,7 @@ export function generateSubscriptionHealthActions(
       const daysUntil = getDaysUntil(targetDate);
       const convertedMonthly = monthlyCost(sub, view);
 
-      if (daysUntil <= 7) {
+      if (daysUntil >= 0 && daysUntil <= 7) {
         items.push({
           id: `health-trial-${sub.id}`,
           type: 'trial_expiring',
@@ -413,10 +413,10 @@ export function generateSubscriptionHealthActions(
           title: `Budget concentration: ${sub.name}`,
           subtitle: `${sharePercent}% of total monthly recurring spend (${formatCurrency(subMonthly, targetCurrency)}/mo)`,
           whyExplanation: `This single subscription makes up over one-quarter of your entire monthly recurring spend.`,
-          heuristicRule: 'Rule: Monthly cost represents >= 28% of total recurring budget',
+          heuristicRule: 'Rule: Monthly equivalent is >= 28% of the total',
           impactAmount: subMonthly,
           impactCurrency: targetCurrency,
-          impactLabel: `${sharePercent}% of monthly run-rate`,
+          impactLabel: `${sharePercent}% of your monthly equivalent`,
           impactType: 'budget_share',
           subscriptionId: sub.id,
           subscriptionName: sub.name,

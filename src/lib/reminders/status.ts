@@ -14,10 +14,10 @@ export interface ReminderChannels {
   email: boolean;
 }
 
-export type ReminderState = 'guest' | 'off' | 'kind_off' | 'no_channel' | 'scheduled';
+export type ReminderStatusCode = 'guest' | 'off' | 'kind_off' | 'no_channel' | 'scheduled';
 
 export interface ReminderStatus {
-  state: ReminderState;
+  state: ReminderStatusCode;
   text: string;
 }
 

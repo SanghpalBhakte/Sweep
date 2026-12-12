@@ -82,7 +82,7 @@ export function formatCurrency(
 const CENTS_BELOW = 100;
 
 /**
- * A total or comparison in the display currency (monthly cost, what is due, rankings).
+ * A total or comparison in the display currency (Monthly equivalent, what is due, rankings).
  * One rule everywhere: cents below 100 units, whole units from 100 up, never decimals
  * for currencies without them (JPY, KRW). Round only here, never before.
  * A bill in its own currency uses formatCurrency instead, which keeps it exact.

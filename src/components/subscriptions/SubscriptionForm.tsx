@@ -368,7 +368,8 @@ export function SubscriptionForm({
     if (startDate && !validateDateString(startDate, 'Start Date')) {
       return null;
     }
-    if (isTrial && trialEndDate && !validateDateString(trialEndDate, 'Trial End Date')) {
+    // A trial's one date is its Trial end and first Charge, so it must be there
+    if (isTrial && !validateDateString(trialEndDate, 'Trial End Date')) {
       return null;
     }
 
@@ -999,7 +1000,7 @@ export function SubscriptionForm({
             {/* Value Tier & Cancellation Link */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select
-                label="Value tier"
+                label="Rating"
                 value={valueRating}
                 onChange={(e) => setValueRating(e.target.value as ValueRating)}
               >
