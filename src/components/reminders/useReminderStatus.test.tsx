@@ -9,6 +9,7 @@ const state = {
   user: null as null | { id: string; email: string },
   profile: null as Partial<Profile> | null,
   isPushSubscribed: false,
+  pushDevices: 0,
 };
 
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: state.user }) }));
@@ -16,6 +17,8 @@ vi.mock('@/context/SubscriptionContext', () => ({ useSubscriptions: () => ({ pro
 vi.mock('@/context/NotificationContext', () => ({
   useNotifications: () => ({ isPushSubscribed: state.isPushSubscribed }),
 }));
+
+vi.mock('./usePushDeviceCount', () => ({ usePushDeviceCount: () => state.pushDevices }));
 
 const { ReminderStatusLine } = await import('./ReminderStatusLine');
 
@@ -29,6 +32,20 @@ describe('ReminderStatusLine', () => {
     state.user = null;
     state.profile = null;
     state.isPushSubscribed = false;
+    state.pushDevices = 0;
+  });
+
+  it('counts push turned on for another of their devices', () => {
+    state.user = { id: 'u1', email: 'dummy@example.test' };
+    state.pushDevices = 1;
+    expect(line()).toBe('Reminder 3 and 1 days before, on your other device.');
+  });
+
+  it('does not count this device twice', () => {
+    state.user = { id: 'u1', email: 'dummy@example.test' };
+    state.isPushSubscribed = true;
+    state.pushDevices = 2;
+    expect(line()).toBe('Reminder 3 and 1 days before, on this device and 1 other.');
   });
 
   it('tells a Guest to sign in, even on a device with push', () => {

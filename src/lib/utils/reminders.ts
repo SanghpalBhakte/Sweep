@@ -5,7 +5,7 @@ import {
   Subscription,
 } from '../types';
 import type { ReminderPreferences } from '@/lib/reminders/preferences';
-import { getDaysUntil, formatDate, formatShortDate } from './dates';
+import { getDaysUntil, formatDate, formatShortDate, trialEndDate } from './dates';
 import { formatCurrency } from './currency';
 
 const DISMISSED_ALERTS_KEY = 'sift_dismissed_alerts_v1';
@@ -28,8 +28,10 @@ export function deriveAppAlerts(
 
   activeSubs.forEach((sub) => {
     // 1. Free Trial Alerts (Critical)
-    if (sub.is_trial && sub.trial_end_date && notifyTrials) {
-      const daysUntilTrial = getDaysUntil(sub.trial_end_date);
+    // A ticked trial is a trial even without its own end date: it ends on its first Charge
+    const trialEnd = sub.is_trial ? trialEndDate(sub) : null;
+    if (trialEnd && notifyTrials) {
+      const daysUntilTrial = getDaysUntil(trialEnd);
 
       if (daysUntilTrial >= -2 && daysUntilTrial <= maxDaysLookahead) {
         let severity: AlertSeverity = 'warning';
@@ -46,10 +48,10 @@ export function deriveAppAlerts(
           message = 'Free trial ends tomorrow. Cancel today if you don\'t want it.';
         } else if (daysUntilTrial <= 3) {
           severity = 'urgent';
-          message = `Free trial ends in ${daysUntilTrial} days (${formatDate(sub.trial_end_date)}).`;
+          message = `Free trial ends in ${daysUntilTrial} days (${formatDate(trialEnd)}).`;
         }
 
-        const alertId = `trial-${sub.id}-${sub.trial_end_date}`;
+        const alertId = `trial-${sub.id}-${trialEnd}`;
 
         if (!dismissedIds.includes(alertId)) {
           alerts.push({
@@ -59,7 +61,7 @@ export function deriveAppAlerts(
             type: 'trial_ending',
             title: `${sub.name} trial ending`,
             message,
-            targetDate: sub.trial_end_date,
+            targetDate: trialEnd,
             daysUntil: daysUntilTrial,
             amount: sub.amount,
             currency: sub.currency,
@@ -72,12 +74,8 @@ export function deriveAppAlerts(
       }
     }
 
-    // 2. Upcoming Renewal Alerts. Skipped when the trial alert above already covers the same day.
-    const trialAlertSameDay =
-      alerts.at(-1)?.subscriptionId === sub.id &&
-      alerts.at(-1)?.type === 'trial_ending' &&
-      sub.trial_end_date === sub.next_renewal_date;
-    if (notifyRenewals && !trialAlertSameDay) {
+    // 2. Upcoming Renewal Alerts. A trial has none: its first Charge is on its Trial end, covered above.
+    if (notifyRenewals && !sub.is_trial) {
       const daysUntilRenewal = getDaysUntil(sub.next_renewal_date);
 
       // We surface renewals within lookahead window or slightly overdue

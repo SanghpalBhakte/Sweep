@@ -166,6 +166,7 @@ export function SubscriptionForm({
   const [isTrial, setIsTrial] = useState<boolean>(initialData?.is_trial || false);
   const [trialEndDate, setTrialEndDate] = useState<string>(
     initialData?.trial_end_date ||
+      (initialData?.is_trial ? initialData.next_renewal_date : undefined) ||
       new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
   );
   const [valueRating, setValueRating] = useState<ValueRating>(
@@ -207,6 +208,7 @@ export function SubscriptionForm({
     setIsTrial(Boolean(initialData.is_trial));
     setTrialEndDate(
       initialData.trial_end_date ||
+        (initialData.is_trial ? initialData.next_renewal_date : undefined) ||
         new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     );
     setValueRating(initialData.value_rating || 'useful');
@@ -360,13 +362,13 @@ export function SubscriptionForm({
     ) {
       return null;
     }
-    if (!validateDateString(nextRenewalDate, 'Next Billing Date')) {
+    if (!isTrial && !validateDateString(nextRenewalDate, 'Next Billing Date')) {
       return null;
     }
     if (startDate && !validateDateString(startDate, 'Start Date')) {
       return null;
     }
-    if (isTrial && trialEndDate && !validateDateString(trialEndDate, 'Trial Expiration Date')) {
+    if (isTrial && trialEndDate && !validateDateString(trialEndDate, 'Trial End Date')) {
       return null;
     }
 
@@ -402,9 +404,10 @@ export function SubscriptionForm({
       category_id: resolvedCategoryId,
       payment_method_id: resolvedPaymentMethodId,
       start_date: startDate,
-      next_renewal_date: nextRenewalDate,
+      // A trial's first Charge is on its Trial end
+      next_renewal_date: isTrial ? trialEndDate : nextRenewalDate,
       is_trial: isTrial,
-      trial_end_date: isTrial ? trialEndDate : undefined,
+      trial_end_date: isTrial ? trialEndDate : null,
       reminder_offsets: reminderDays,
       value_rating: valueRating,
       cancel_url: cancelUrl.trim() || undefined,
@@ -782,13 +785,24 @@ export function SubscriptionForm({
               <option value="custom">Every few days (custom)</option>
             </Select>
 
-            <Input
-              label="Next Billing Date *"
-              type="date"
-              value={nextRenewalDate}
-              onChange={(e) => setNextRenewalDate(e.target.value)}
-              required
-            />
+            {/* A trial's first Charge is on its Trial end, so it has one date, not two */}
+            {isTrial ? (
+              <Input
+                label="Trial ends (first charge) *"
+                type="date"
+                value={trialEndDate}
+                onChange={(e) => setTrialEndDate(e.target.value)}
+                required
+              />
+            ) : (
+              <Input
+                label="Next Billing Date *"
+                type="date"
+                value={nextRenewalDate}
+                onChange={(e) => setNextRenewalDate(e.target.value)}
+                required
+              />
+            )}
           </div>
 
           {billingCycle === 'custom' ? (
@@ -805,7 +819,7 @@ export function SubscriptionForm({
           ) : null}
 
           {/* Free Trial Toggle */}
-          <div className="p-3 rounded-lg bg-surface/40 border border-border/60 space-y-2.5">
+          <div className="p-3 rounded-lg bg-surface/40 border border-border/60">
             <label className="flex items-center gap-2 max-md:min-h-[44px] text-xs font-medium text-foreground cursor-pointer">
               <input
                 type="checkbox"
@@ -815,18 +829,6 @@ export function SubscriptionForm({
               />
               <span>Free trial period</span>
             </label>
-
-            {isTrial ? (
-              <div className="pl-6 pt-1">
-                <Input
-                  label="Trial Expiration Date *"
-                  type="date"
-                  value={trialEndDate}
-                  onChange={(e) => setTrialEndDate(e.target.value)}
-                  required={isTrial}
-                />
-              </div>
-            ) : null}
           </div>
 
           <ReminderStatusLine kind={isTrial ? 'trial' : 'renewal'} days={reminderDays} />

@@ -7,7 +7,9 @@ export type ReminderKind = 'renewal' | 'trial';
 
 export interface ReminderChannels {
   /** This device has push turned on (NotificationContext.isPushSubscribed). */
-  push: boolean;
+  thisDevice: boolean;
+  /** The person's other devices with push turned on. A Channel belongs to the person, not the browser. */
+  otherDevices: number;
   /** The server can send email (GET /api/email/test) and the person has an address. */
   email: boolean;
 }
@@ -45,7 +47,7 @@ export function reminderStatus(input: {
       text: `${kind === 'trial' ? 'Trial' : 'Renewal'} reminders are off in Settings, so Sweep won't remind you before ${what}.`,
     };
   }
-  const via = [channels.push && 'on this device', channels.email && 'by email'].filter(Boolean) as string[];
+  const via = [pushWhere(channels), channels.email && 'by email'].filter(Boolean) as string[];
   if (via.length === 0) {
     return {
       state: 'no_channel',
@@ -54,4 +56,14 @@ export function reminderStatus(input: {
   }
   const when = kind === 'trial' ? describeReminderDays(days).replace('renewal day', 'the day it ends') : describeReminderDays(days);
   return { state: 'scheduled', text: `Reminder ${when}, ${via.join(' and ')}.` };
+}
+
+/** Where push reminders go: "on this device", "on your other device", "on 3 of your devices"... */
+function pushWhere({ thisDevice, otherDevices }: ReminderChannels): string | null {
+  const others = Math.max(0, otherDevices);
+  if (thisDevice && others === 0) return 'on this device';
+  if (thisDevice) return `on this device and ${others} other${others === 1 ? '' : 's'}`;
+  if (others === 1) return 'on your other device';
+  if (others > 1) return `on ${others} of your devices`;
+  return null;
 }

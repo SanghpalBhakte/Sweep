@@ -87,11 +87,12 @@ export function findDueReminders(
 
   for (const sub of subs) {
     if (sub.status !== 'active') continue;
-    const isTrial = Boolean(sub.is_trial && sub.trial_end_date);
+    // A ticked trial is a trial even without its own end date: it ends on its first Charge
+    const isTrial = Boolean(sub.is_trial);
     if (isTrial ? opts.trials === false : opts.renewals === false) continue;
 
     const date = isTrial
-      ? sub.trial_end_date!
+      ? sub.trial_end_date || sub.next_renewal_date
       : sub.next_renewal_date
       ? rollForwardRenewalDate(sub.next_renewal_date, sub.billing_cycle, sub.custom_interval_days, todayDate)
       : null;

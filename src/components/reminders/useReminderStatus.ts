@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
 import { useSubscriptions } from '@/context/SubscriptionContext';
+import { usePushDeviceCount } from './usePushDeviceCount';
 import { reminderPreferences } from '@/lib/reminders/preferences';
 import { reminderStatus, type ReminderKind, type ReminderStatus } from '@/lib/reminders/status';
 
@@ -12,6 +13,9 @@ export function useReminderStatus(kind: ReminderKind, days: number[]): ReminderS
   const { user } = useAuth();
   const { profile } = useSubscriptions();
   const { isPushSubscribed } = useNotifications();
+  // Push is a Channel of the person: any of their devices counts, not only this one
+  const pushDevices = usePushDeviceCount(user?.id);
+  const otherDevices = Math.max(0, pushDevices - (isPushSubscribed ? 1 : 0));
 
   // Email counts only when the server can send it; unknown counts as no
   const [emailWorks, setEmailWorks] = useState(false);
@@ -30,7 +34,7 @@ export function useReminderStatus(kind: ReminderKind, days: number[]): ReminderS
   return reminderStatus({
     signedIn: Boolean(user),
     prefs: reminderPreferences(profile),
-    channels: { push: isPushSubscribed, email: emailWorks && Boolean(user?.email) },
+    channels: { thisDevice: isPushSubscribed, otherDevices, email: emailWorks && Boolean(user?.email) },
     kind,
     days,
   });
