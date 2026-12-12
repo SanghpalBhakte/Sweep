@@ -106,7 +106,7 @@ export default function PrivacyPolicyPage() {
               </div>
               <ul className="space-y-1.5 text-[11px] text-muted-foreground list-disc list-inside leading-relaxed">
                 <li><strong className="text-foreground">Subscription Records:</strong> Name, amount, currency, cadence, renewal dates, optional notes.</li>
-                <li><strong className="text-foreground">User Value Ratings:</strong> Essential, useful, rarely used, and cancel candidate tags.</li>
+                <li><strong className="text-foreground">User Value Ratings:</strong> Essential, useful, rarely used, and planning to cancel tags.</li>
                 <li><strong className="text-foreground">Imported Entries:</strong> Dates, names, and transaction amounts extracted from uploaded statements.</li>
                 <li><strong className="text-foreground">Workspace Preferences:</strong> Currency preference, theme mode, and reminder offsets.</li>
                 <li><strong className="text-foreground">Account Credentials:</strong> Email address for login and session management (when signed in).</li>

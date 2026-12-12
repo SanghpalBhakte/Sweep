@@ -39,6 +39,26 @@ export function getDaysUntil(dateInput: string | Date): number {
 }
 
 /**
+ * When a trial ends: its own end date, or the first charge when none was saved.
+ * Overview, the Review trial row and the calendar file all use this, so they agree.
+ */
+export function trialEndDate(sub: { trial_end_date?: string | null; next_renewal_date: string }): string {
+  return sub.trial_end_date || sub.next_renewal_date;
+}
+
+/**
+ * An active Free trial past its Trial end, with no Trial outcome recorded yet.
+ * It is "ended, kept or cancelled?", never overdue.
+ */
+export function trialEnded(
+  sub: { status: string; is_trial?: boolean | null; trial_end_date?: string | null; next_renewal_date: string },
+  today: Date = new Date()
+): boolean {
+  if (sub.status !== 'active' || !sub.is_trial) return false;
+  return differenceInDays(startOfDay(parseISO(trialEndDate(sub))), startOfDay(today)) < 0;
+}
+
+/**
  * Return friendly relative label for upcoming renewals / trials
  */
 export function getCountdownBadge(dateInput: string | Date): {

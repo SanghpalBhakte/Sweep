@@ -35,6 +35,24 @@ const ACCOUNT_COLUMN_KEYWORDS = [
 
 const CURRENCY_COLUMN_KEYWORDS = ['currency', 'curr', 'iso currency', 'trans currency'];
 
+/** UPI, NEFT, IMPS, RTGS and NACH only run in India, and IFSC codes look like SBIN0001234. */
+const INDIAN_PAYMENT_RAILS = /\b(UPI|NEFT|IMPS|RTGS|NACH|ACH-D)\b|\b[A-Z]{4}0[A-Z0-9]{6}\b|\bRs\.?\s?\d/;
+
+/**
+ * INR when transaction text shows Indian payment rails, so a rupee statement without
+ * a currency column or ₹ signs isn't read in the person's display currency.
+ */
+export function currencyFromPaymentRails(texts: string[]): string | undefined {
+  const sample = texts.slice(0, 50);
+  const hits = sample.filter((t) => INDIAN_PAYMENT_RAILS.test((t || '').toUpperCase())).length;
+  return hits >= 2 || (sample.length > 0 && hits === sample.length) ? 'INR' : undefined;
+}
+
+/** A statement's currency from its columns, symbols or payment rails; undefined when unclear. */
+export function inferStatementCurrency(headers: string[], rows: Record<string, string>[]): string | undefined {
+  return inferGroupCurrency(headers, rows);
+}
+
 /**
  * Infer probable currency for a set of transaction rows
  */
@@ -64,7 +82,8 @@ function inferGroupCurrency(headers: string[], groupRows: Record<string, string>
     if (joined.includes('$')) return 'USD';
   }
 
-  return undefined;
+  // 3. Indian payment rails in the text (UPI, NEFT, IFSC codes)
+  return currencyFromPaymentRails(groupRows.map((row) => Object.values(row).join(' ')));
 }
 
 /**

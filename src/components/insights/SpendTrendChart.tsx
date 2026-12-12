@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { SpendTrendPoint } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
-import { formatCurrency } from '@/lib/utils/currency';
+import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 import { TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
@@ -53,7 +53,7 @@ export function SpendTrendChart({ data, currency = 'USD' }: SpendTrendChartProps
 
         <div className="text-right">
           <div className="text-sm font-bold text-foreground font-mono">
-            {formatCurrency(currentMonth.totalMonthly, currency, { showCents: false })}
+            {formatMoney(currentMonth.totalMonthly, currency)}
             <span className="text-[11px] font-normal text-muted-foreground">/mo</span>
           </div>
           {diff !== 0 ? (
@@ -63,7 +63,7 @@ export function SpendTrendChart({ data, currency = 'USD' }: SpendTrendChartProps
                 diff > 0 ? 'text-muted-foreground' : 'text-primary'
               )}
             >
-              {diff > 0 ? `+${formatCurrency(diff, currency, { showCents: false })}` : `-${formatCurrency(Math.abs(diff), currency, { showCents: false })}`} vs {firstMonth.monthLabel}
+              {diff > 0 ? `+${formatMoney(diff, currency)}` : `-${formatMoney(Math.abs(diff), currency)}`} vs {firstMonth.monthLabel}
             </span>
           ) : null}
         </div>
@@ -77,8 +77,8 @@ export function SpendTrendChart({ data, currency = 'USD' }: SpendTrendChartProps
           </span>
           <span className="font-semibold text-foreground text-xs font-mono tabular-nums">
             {hoveredPoint
-              ? `${formatCurrency(hoveredPoint.totalMonthly, currency, { showCents: false })}/mo (${hoveredPoint.activeCount} active)`
-              : `${formatCurrency(currentMonth.totalMonthly, currency, { showCents: false })}/mo (${currentMonth.activeCount} active)`}
+              ? `${formatMoney(hoveredPoint.totalMonthly, currency)}/mo (${hoveredPoint.activeCount} active)`
+              : `${formatMoney(currentMonth.totalMonthly, currency)}/mo (${currentMonth.activeCount} active)`}
           </span>
         </div>
 
@@ -104,7 +104,7 @@ export function SpendTrendChart({ data, currency = 'USD' }: SpendTrendChartProps
                   {/* Tooltip on bar */}
                   {isHovered ? (
                     <div className="absolute -top-8 z-10 sweep-chart-tooltip whitespace-nowrap font-mono text-[11px] font-semibold flex items-center gap-1.5 animate-in fade-in zoom-in-[0.98] duration-instant">
-                      <span>{formatCurrency(point.totalMonthly, currency, { showCents: false })}</span>
+                      <span>{formatMoney(point.totalMonthly, currency)}</span>
                     </div>
                   ) : null}
 

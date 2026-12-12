@@ -1,22 +1,25 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { addDays, format } from 'date-fns';
+import { addDays, format, parseISO } from 'date-fns';
 import { useSubscriptions } from '@/context/SubscriptionContext';
 import { useAuth } from '@/context/AuthContext';
 import { InstallCard } from '@/components/pwa/InstallCard';
 import { TurnOnRemindersCard, useShowTurnOnReminders } from '@/components/reminders/TurnOnRemindersCard';
 import { WelcomeScreen } from '@/components/dashboard/WelcomeScreen';
-import { ButtonLink } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { trialOutcomeChanges, type TrialOutcome } from '@/lib/subscriptions/trialOutcome';
+import { RenewalStrip } from '@/components/dashboard/RenewalStrip';
 import { AnimatedCurrency } from '@/components/ui/AnimatedCurrency';
 import { Subscription } from '@/lib/types';
 import {
   formatCurrency,
   formatCycle,
+  formatMoney,
 } from '@/lib/utils/currency';
-import { formatShortDate, getCountdownBadge, getDaysUntil } from '@/lib/utils/dates';
+import { formatShortDate, getCountdownBadge, getDaysUntil, trialEndDate, trialEnded } from '@/lib/utils/dates';
 import { chargeAmount, chargesBetween, monthlyCost, type CostSub, type CostView } from '@/lib/subscriptions/cost';
 import { Plus, UploadCloud, ChevronRight, CheckCircle2, WalletCards } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -127,8 +130,11 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
   if (group === 'overdue') notes.push(`Was due ${dateText}`);
   else if (group === 'week') notes.push(`${dateText} · ${countdown.label}`);
   else notes.push(dateText);
-  const trialDays = getDaysUntil(sub.next_renewal_date);
+  // A trial counts down to its own end date, the same one the Review trial row shows
+  const trialEnds = trialEndDate(sub);
+  const trialDays = getDaysUntil(trialEnds);
   const trialUrgent = sub.is_trial && trialDays >= 0 && trialDays <= 7;
+  const trialCountdown = getCountdownBadge(trialEnds);
   if (sub.is_trial && !trialUrgent) notes.push('Free trial');
   notes.push(
     sub.billing_cycle === 'custom'
@@ -167,7 +173,7 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
       <span className={cn('mt-0.5 block font-mono text-xs text-muted-foreground', group === 'overdue' ? 'pr-24' : 'pr-1')}>
         {notes.join(' · ')}
         {trialUrgent ? (
-          <span className="block font-semibold text-danger">Trial ends {countdown.label.toLowerCase()}</span>
+          <span className="block font-semibold text-danger">Trial ends {trialCountdown.label.toLowerCase()}</span>
         ) : null}
       </span>
       {group === 'overdue' ? (
@@ -179,12 +185,95 @@ function StatementLine({ sub, group }: { sub: Subscription; group: GroupKey }) {
   );
 }
 
+// A free trial ending soon: when it ends, what it then costs, and where to review it.
+function TrialReviewRow({ sub, displayCurrency, view }: { sub: Subscription; displayCurrency: string; view: CostView }) {
+  const ends = trialEndDate(sub);
+  const days = getDaysUntil(ends);
+  const billCurrency = sub.currency || displayCurrency;
+  const converted = billCurrency.toUpperCase() !== displayCurrency.toUpperCase();
+  const cycle = formatCycle(sub.billing_cycle, sub.custom_interval_days);
+  return (
+    <li className="py-2">
+      <div className="flex items-start gap-2.5 text-sm">
+        <span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full shrink-0 bg-danger" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-foreground truncate">{sub.name}</p>
+          <p className="text-xs text-muted-foreground">
+            Trial ends {format(parseISO(ends), 'EEE d MMM')}
+            {days === 0 ? ' (today)' : days === 1 ? ' (tomorrow)' : ` (in ${days} days)`}
+          </p>
+          <p className="text-xs text-muted-foreground font-mono">
+            {sub.amount > 0 ? (
+              <>
+                then {formatCurrency(sub.amount, billCurrency)}
+                {cycle}
+                {converted ? ` (≈ ${formatMoney(chargeAmount(sub, view), displayCurrency)})` : ''}
+              </>
+            ) : (
+              'First charge unknown'
+            )}
+          </p>
+        </div>
+        <Link
+          href={`/subscriptions/${sub.id}/edit?review=1`}
+          className="shrink-0 inline-flex items-center min-h-[44px] text-xs font-semibold text-foreground underline underline-offset-4"
+        >
+          Review trial
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+/** A Free trial past its Trial end: asks once what happened. Totals count it as kept meanwhile. */
+function TrialOutcomeRow({ sub, onAnswer }: { sub: Subscription; onAnswer: (sub: Subscription, outcome: TrialOutcome) => Promise<void> }) {
+  const [saving, setSaving] = useState<TrialOutcome | null>(null);
+  const [failed, setFailed] = useState(false);
+  const answer = async (outcome: TrialOutcome) => {
+    setSaving(outcome);
+    setFailed(false);
+    try {
+      await onAnswer(sub, outcome);
+    } catch {
+      setFailed(true);
+      setSaving(null);
+    }
+  };
+  return (
+    <li className="py-2" data-testid="trial-outcome">
+      <div className="flex items-start gap-2.5 text-sm">
+        <span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full shrink-0 bg-warning" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-foreground truncate">{sub.name}</p>
+          <p className="text-xs text-muted-foreground">
+            Trial ended {format(parseISO(trialEndDate(sub)), 'EEE d MMM')}. Kept or cancelled?
+          </p>
+          <p className="text-xs text-muted-foreground">Counted as kept until you say.</p>
+          {failed ? <p className="text-xs text-danger">That didn&apos;t save. Try again.</p> : null}
+          <div className="mt-1.5 flex gap-2">
+            <Button size="xs" variant="outline" disabled={saving !== null} onClick={() => answer('kept')}>
+              {saving === 'kept' ? 'Saving…' : 'Kept'}
+            </Button>
+            <Button size="xs" variant="ghost" disabled={saving !== null} onClick={() => answer('cancelled')}>
+              {saving === 'cancelled' ? 'Saving…' : 'Cancelled'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 export function DashboardClient() {
-  const { subscriptions, stats, displayCurrency, exchangeRates, isLoading } = useSubscriptions();
+  const { subscriptions, stats, displayCurrency, exchangeRates, isLoading, updateSubscription } = useSubscriptions();
   const { user } = useAuth();
   const showTurnOnReminders = useShowTurnOnReminders(subscriptions.length > 0, Boolean(user));
 
   const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
+  // Today in the person's own timezone. Set after load: the server's date can differ,
+  // which made the page's text disagree with what the browser rendered (React error 418).
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [period, setPeriod] = useState<'monthly' | 'yearly'>('monthly');
 
@@ -216,6 +305,8 @@ export function DashboardClient() {
     );
     const buckets: Record<GroupKey, Subscription[]> = { overdue: [], week: [], month: [], later: [] };
     for (const sub of sorted) {
+      // A trial past its Trial end waits for its Trial outcome in Needs a look; it is not overdue
+      if (trialEnded(sub)) continue;
       const days = getDaysUntil(sub.next_renewal_date);
       if (days < 0) buckets.overdue.push(sub);
       else if (days <= 7) buckets.week.push(sub);
@@ -246,10 +337,18 @@ export function DashboardClient() {
 
   const overdueGroup = groups.find((g) => g.key === 'overdue');
   const weekGroup = groups.find((g) => g.key === 'week');
-  const trialsEnding = activeSubscriptions.filter((s) => {
-    const d = getDaysUntil(s.next_renewal_date);
-    return s.is_trial && d >= 0 && d <= 7;
-  }).length;
+  // Free trials ending in the next 7 days, soonest first, each with its own Review trial row
+  const trialsEndingSubs = activeSubscriptions
+    .filter((s) => {
+      const d = getDaysUntil(trialEndDate(s));
+      return s.is_trial && d >= 0 && d <= 7;
+    })
+    .sort((a, b) => getDaysUntil(trialEndDate(a)) - getDaysUntil(trialEndDate(b)));
+  const trialsEnding = trialsEndingSubs.length;
+  const trialsEndedSubs = activeSubscriptions.filter((s) => trialEnded(s));
+  const answerTrial = async (sub: Subscription, outcome: TrialOutcome) => {
+    await updateSubscription(sub.id, trialOutcomeChanges(sub, outcome));
+  };
 
   // Each active subscription's cost per month, in the display currency
   const monthlyCosts = useMemo(
@@ -318,19 +417,30 @@ export function DashboardClient() {
     overdueGroup
       ? { key: 'overdue', tone: 'danger', text: `${overdueGroup.items.length} overdue payment${overdueGroup.items.length === 1 ? '' : 's'}`, href: '/subscriptions' }
       : null,
-    trialsEnding > 0
-      ? { key: 'trials', tone: 'danger', text: `${trialsEnding} free trial${trialsEnding === 1 ? '' : 's'} ending this week`, href: '/subscriptions' }
-      : null,
     priceHikes > 0
       ? { key: 'hikes', tone: 'warning', text: `${priceHikes} price increase${priceHikes === 1 ? '' : 's'} to review`, href: '/insights' }
       : null,
     stats.cancelCandidateCount > 0
-      ? { key: 'cancel', tone: 'muted', text: `${stats.cancelCandidateCount} marked to cancel`, href: '/insights' }
+      ? { key: 'cancel', tone: 'muted', text: `${stats.cancelCandidateCount} planning to cancel`, href: '/subscriptions?tab=kill' }
       : null,
   ].filter(Boolean) as { key: string; tone: 'danger' | 'warning' | 'muted'; text: string; href: string }[];
 
+  // Bill currencies shown converted to the display currency, so totals say they are approximate
+  const convertedFrom = useMemo(
+    () => [
+      ...new Set(
+        activeSubscriptions
+          .map((s) => (s.currency || targetCurrency).toUpperCase())
+          .filter((c) => c !== targetCurrency.toUpperCase())
+      ),
+    ],
+    [activeSubscriptions, targetCurrency]
+  );
+
+  const isConverted = (sub: Subscription) =>
+    Boolean(sub.currency) && sub.currency!.toUpperCase() !== targetCurrency.toUpperCase();
+
   const heroValue = period === 'monthly' ? stats.monthlyTotal : stats.yearlyProjected;
-  const now = new Date();
 
   // Zero-subscription state
   if (!isLoading && subscriptions.length === 0) {
@@ -346,6 +456,47 @@ export function DashboardClient() {
     );
   }
 
+  // Shown in the side column on wider screens and under the statement on phones
+  const needsALook = (
+          <SidePanel title="Needs a look">
+            {isLoading ? (
+              <PanelSkeleton rows={2} />
+            ) : attention.length > 0 || trialsEnding > 0 || trialsEndedSubs.length > 0 ? (
+              <ul className="-my-1">
+                {trialsEndedSubs.map((sub) => (
+                  <TrialOutcomeRow key={sub.id} sub={sub} onAnswer={answerTrial} />
+                ))}
+                {trialsEndingSubs.map((sub) => (
+                  <TrialReviewRow key={sub.id} sub={sub} displayCurrency={targetCurrency} view={view} />
+                ))}
+                {attention.map((item) => (
+                  <li key={item.key}>
+                    <Link
+                      href={item.href}
+                      className="group flex items-center gap-2.5 min-h-[40px] text-sm hover:text-foreground transition-colors"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'w-2 h-2 rounded-full shrink-0',
+                          item.tone === 'danger' ? 'bg-danger' : item.tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground'
+                        )}
+                      />
+                      <span className="flex-1">{item.text}</span>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
+                <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
+                All clear. Nothing overdue or ending soon.
+              </p>
+            )}
+          </SidePanel>
+  );
+
   return (
     <div className="animate-in fade-in duration-150">
       {/* Page title + actions (phones use the Add button in the top bar) */}
@@ -353,7 +504,7 @@ export function DashboardClient() {
         <div className="max-sm:sr-only">
           <h1 className="font-serif text-2xl lg:text-[1.75rem] leading-tight tracking-tight">Overview</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {format(now, 'EEEE, d MMMM')}
+            {now ? format(now, 'EEEE, d MMMM') : '\u00a0'}
             {!isLoading ? ` · ${activeSubscriptions.length} active` : ''}
           </p>
         </div>
@@ -381,9 +532,9 @@ export function DashboardClient() {
         <div className="paper-sheet lg:col-span-7">
           <section aria-label="Spending statement" className="paper px-5 sm:px-8 pt-10 pb-10">
             <header className="flex flex-col items-center gap-1 text-center">
-              <h2 className="ink-label">Statement · {format(now, 'MMM yyyy')}</h2>
+              <h2 className="ink-label">Statement{now ? ` · ${format(now, 'MMM yyyy')}` : ''}</h2>
               <p className="font-mono text-xs text-muted-foreground">
-                Printed {format(now, 'd MMM')} · {activeSubscriptions.length} subscription
+                {now ? `Printed ${format(now, 'd MMM')} · ` : ''}{activeSubscriptions.length} subscription
                 {activeSubscriptions.length === 1 ? '' : 's'}
               </p>
             </header>
@@ -393,10 +544,11 @@ export function DashboardClient() {
             <div className="text-center">
               <div
                 role="group"
-                aria-label="Show total per"
-                className="flex items-center justify-center gap-1"
+                aria-label="What it costs, whatever each plan's billing cycle"
+                className="flex items-center justify-center gap-x-1"
               >
-                <span className="ink-label mr-1">You pay</span>
+                {/* Phones: one short line. Wider screens spell out each option. */}
+                <span className="ink-label mr-1 sm:hidden">Equivalent</span>
                 {(['monthly', 'yearly'] as const).map((p) => (
                   <button
                     key={p}
@@ -408,7 +560,8 @@ export function DashboardClient() {
                       period === p ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
                     )}
                   >
-                    {p === 'monthly' ? 'Each month' : 'Each year'}
+                    {p === 'monthly' ? 'Monthly' : 'Yearly'}
+                    <span className="max-sm:sr-only">&nbsp;equivalent</span>
                     {period === p ? (
                       <span
                         aria-hidden="true"
@@ -426,7 +579,6 @@ export function DashboardClient() {
                   <AnimatedCurrency
                     value={heroValue}
                     currency={targetCurrency}
-                    showCents={false}
                     className="font-serif text-[3.25rem] sm:text-[4.25rem] leading-none tracking-tight"
                   />
                 )}
@@ -435,13 +587,14 @@ export function DashboardClient() {
               {!isLoading ? (
                 <p className="mt-2 font-mono text-xs text-muted-foreground">
                   <span className="font-semibold text-foreground">
-                    {formatCurrency(
-                      period === 'monthly' ? stats.yearlyProjected : stats.monthlyTotal,
-                      targetCurrency,
-                      { showCents: false }
-                    )}
+                    {formatMoney(period === 'monthly' ? stats.yearlyProjected : stats.monthlyTotal, targetCurrency)}
                   </span>
                   {period === 'monthly' ? ' a year' : ' a month'}
+                </p>
+              ) : null}
+              {!isLoading && convertedFrom.length > 0 ? (
+                <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                  ≈ Includes amounts converted from {convertedFrom.join(', ')} at today&apos;s rate
                 </p>
               ) : null}
 
@@ -449,7 +602,7 @@ export function DashboardClient() {
                 <p className="mt-4 inline-flex flex-wrap items-baseline justify-center gap-x-2 rounded-lg border border-foreground/15 px-3 py-2 font-mono">
                   <span className="text-[13px]">Due in the next 30 days:</span>
                   <span className="text-lg font-semibold tabular-nums text-foreground">
-                    {formatCurrency(stats.upcoming30DaysTotal, targetCurrency, { showCents: false })}
+                    {formatMoney(stats.upcoming30DaysTotal, targetCurrency)}
                   </span>
                 </p>
               ) : null}
@@ -459,12 +612,12 @@ export function DashboardClient() {
               <p className="mt-4 flex flex-wrap justify-center gap-x-2 text-center font-mono text-[13px] leading-snug">
                 {overdueGroup ? (
                   <span className="whitespace-nowrap font-semibold text-danger">
-                    {overdueGroup.items.length} overdue ({formatCurrency(overdueGroup.total, targetCurrency, { showCents: false })})
+                    {overdueGroup.items.length} overdue ({formatMoney(overdueGroup.total, targetCurrency)})
                   </span>
                 ) : null}
                 <span className="whitespace-nowrap">
                   {weekGroup
-                    ? `${weekGroup.items.length} due this week (${formatCurrency(weekGroup.total, targetCurrency, { showCents: false })})`
+                    ? `${weekGroup.items.length} due this week (${formatMoney(weekGroup.total, targetCurrency)})`
                     : 'Nothing due this week'}
                 </span>
                 {trialsEnding > 0 ? (
@@ -474,6 +627,8 @@ export function DashboardClient() {
                 ) : null}
               </p>
             ) : null}
+
+            {!isLoading ? <RenewalStrip subscriptions={activeSubscriptions} view={view} /> : null}
 
             <div className="rule-double mt-5 mb-2" />
 
@@ -504,7 +659,7 @@ export function DashboardClient() {
                       {group.title}
                     </h2>
                     <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                      {formatCurrency(group.total, targetCurrency, { showCents: false })}
+                      {formatMoney(group.total, targetCurrency)}
                     </span>
                   </div>
                   {(group.key !== 'overdue' && group.key !== 'week' && group.items.length > 4 && !expanded[group.key]
@@ -534,14 +689,14 @@ export function DashboardClient() {
               <>
                 <div className="rule-single mt-6 mb-1" />
                 <TallyLine label="Next 7 days" muted={next7.count === 0}>
-                  {next7.count > 0 ? formatCurrency(next7.total, targetCurrency) : 'Nothing due'}
+                  {next7.count > 0 ? formatMoney(next7.total, targetCurrency) : 'Nothing due'}
                 </TallyLine>
                 {stats.cancelCandidateCount > 0 ? (
                   <Link
                     href="/subscriptions"
                     className="flex items-baseline py-3 hover:bg-foreground/[0.04] transition-colors"
                   >
-                    <span className="font-mono text-[13px]">Marked to cancel</span>
+                    <span className="font-mono text-[13px]">Planning to cancel</span>
                     <i aria-hidden="true" className="leader" />
                     <span className="font-mono text-sm font-semibold tabular-nums">
                       {stats.cancelCandidateCount}
@@ -568,6 +723,8 @@ export function DashboardClient() {
           </section>
         </div>
 
+        <div className="md:hidden">{needsALook}</div>
+
         {/* ─── Side column: where the money goes ───────────────────── */}
         <aside className="hidden md:grid md:grid-cols-2 lg:grid-cols-1 gap-4 lg:col-span-5 lg:sticky lg:top-20 items-start">
           <SidePanel title="Spend by category" href="/insights" linkLabel="Insights">
@@ -587,7 +744,7 @@ export function DashboardClient() {
                       <span className="truncate flex-1">{cat.name}</span>
                       <span className="font-mono text-xs tabular-nums text-muted-foreground w-9 text-right">{share(cat.monthly)}%</span>
                       <span className="font-mono text-xs tabular-nums font-semibold w-16 text-right">
-                        {formatCurrency(cat.monthly, targetCurrency, { showCents: false })}
+                        {formatMoney(cat.monthly, targetCurrency)}
                       </span>
                     </li>
                   ))}
@@ -598,37 +755,7 @@ export function DashboardClient() {
             )}
           </SidePanel>
 
-          <SidePanel title="Needs a look">
-            {isLoading ? (
-              <PanelSkeleton rows={2} />
-            ) : attention.length > 0 ? (
-              <ul className="-my-1">
-                {attention.map((item) => (
-                  <li key={item.key}>
-                    <Link
-                      href={item.href}
-                      className="group flex items-center gap-2.5 min-h-[40px] text-sm hover:text-foreground transition-colors"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'w-2 h-2 rounded-full shrink-0',
-                          item.tone === 'danger' ? 'bg-danger' : item.tone === 'warning' ? 'bg-warning' : 'bg-muted-foreground'
-                        )}
-                      />
-                      <span className="flex-1">{item.text}</span>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:translate-x-0.5 transition-transform" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="flex items-center gap-2.5 text-sm text-muted-foreground">
-                <CheckCircle2 className="w-4 h-4 text-success shrink-0" aria-hidden="true" />
-                All clear. Nothing overdue or ending soon.
-              </p>
-            )}
-          </SidePanel>
+          {needsALook}
 
           <SidePanel title="Biggest costs" href="/subscriptions" linkLabel="All">
             {isLoading ? (
@@ -642,10 +769,17 @@ export function DashboardClient() {
                         <span className="font-mono text-xs text-muted-foreground w-3">{i + 1}</span>
                         <span className="truncate flex-1 group-hover:underline underline-offset-4">{sub.name}</span>
                         <span className="font-mono text-xs tabular-nums font-semibold">
-                          {formatCurrency(monthly, targetCurrency, { showCents: false })}
+                          {isConverted(sub) ? '≈ ' : ''}
+                          {formatMoney(monthly, targetCurrency)}
                           <span className="font-normal text-muted-foreground">/mo</span>
                         </span>
                       </span>
+                      {isConverted(sub) || sub.billing_cycle !== 'monthly' ? (
+                        <span className="ml-5.5 block font-mono text-[11px] text-muted-foreground">
+                          {formatCurrency(sub.amount, sub.currency || targetCurrency)}
+                          {formatCycle(sub.billing_cycle, sub.custom_interval_days)} bill
+                        </span>
+                      ) : null}
                       <span className="mt-1.5 ml-5.5 block h-1 rounded-full bg-surface overflow-hidden" aria-hidden="true">
                         <span className="block h-full rounded-full bg-foreground/70" style={{ width: `${share(monthly)}%` }} />
                       </span>
@@ -667,7 +801,7 @@ export function DashboardClient() {
                     <span className="truncate flex-1">{pm.name}</span>
                     <span className="font-mono text-xs text-muted-foreground">{pm.count}</span>
                     <span className="font-mono text-xs tabular-nums font-semibold w-16 text-right">
-                      {formatCurrency(pm.monthly, targetCurrency, { showCents: false })}
+                      {formatMoney(pm.monthly, targetCurrency)}
                     </span>
                   </li>
                 ))}

@@ -24,8 +24,15 @@ describe('deriveAppAlerts', () => {
     expect(alerts.map((a) => a.type)).toEqual(['trial_ending']);
   });
 
-  it('keeps both when the trial ends on a different day', () => {
+  it('shows only the trial alert: a trial has no renewal before its Trial end', () => {
     const alerts = deriveAppAlerts([sub({ is_trial: true, trial_end_date: day(2) })]);
-    expect(alerts.map((a) => a.type).sort()).toEqual(['renewal_upcoming', 'trial_ending']);
+    expect(alerts.map((a) => a.type)).toEqual(['trial_ending']);
+    expect(alerts[0].targetDate).toBe(day(2));
+  });
+
+  it('treats a ticked trial with no end date as ending on its first charge', () => {
+    const alerts = deriveAppAlerts([sub({ is_trial: true, trial_end_date: null })]);
+    expect(alerts.map((a) => a.type)).toEqual(['trial_ending']);
+    expect(alerts[0].targetDate).toBe(day(5));
   });
 });

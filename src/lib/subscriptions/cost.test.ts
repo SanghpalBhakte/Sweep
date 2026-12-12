@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { chargeAmount, chargesBetween, monthlyCost, totalMonthly, type CostSub, type CostView } from './cost';
+import {
+  chargeAmount,
+  chargesBetween,
+  monthlyCost,
+  totalMonthly,
+  upcomingCharges,
+  type CostSub,
+  type CostView,
+} from './cost';
 
 const rates = { USD: 1, INR: 80 };
 const inINR: CostView = { currency: 'INR', rates };
@@ -95,3 +103,28 @@ describe('totalMonthly', () => {
     expect(totalMonthly(subs, inINR)).toBe(1200 + 80);
   });
 });
+
+describe('upcomingCharges', () => {
+  const today = new Date(2026, 11, 1); // 1 Dec 2026
+
+  it('lists every charge from today through day 30, soonest first', () => {
+    const weekly = { ...sub({ billing_cycle: 'custom', custom_interval_days: 7, next_renewal_date: '2026-12-01' }), id: 'w' };
+    const edge = { ...sub({ next_renewal_date: '2026-12-31' }), id: 'edge' };
+    const later = { ...sub({ next_renewal_date: '2027-01-01' }), id: 'later' };
+    const charges = upcomingCharges([edge, weekly, later], 30, inINR, today);
+    expect(charges.map((c) => `${c.subscription.id}:${c.days}`)).toEqual([
+      'w:0',
+      'w:7',
+      'w:14',
+      'w:21',
+      'w:28',
+      'edge:30',
+    ]);
+  });
+
+  it('counts your part of a split, in the display currency', () => {
+    const split = sub({ currency: 'USD', amount: 10, next_renewal_date: '2026-12-05', shares: [{ name: 'Asha', amount: 5 }] });
+    expect(upcomingCharges([split], 30, inINR, today)[0].amount).toBe(400);
+  });
+});
+

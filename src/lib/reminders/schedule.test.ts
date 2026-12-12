@@ -53,6 +53,12 @@ describe('findDueReminders', () => {
     expect(due[0].kind).toBe('trial_0d');
   });
 
+  it('treats a ticked trial with no end date as a trial ending on its first charge', () => {
+    const trial = { ...base, is_trial: true, trial_end_date: null, next_renewal_date: '2026-10-29' };
+    expect(findDueReminders([trial], '2026-10-26')).toMatchObject([{ kind: 'trial_3d', targetDate: '2026-10-29' }]);
+    expect(findDueReminders([trial], '2026-10-29').map((d) => d.kind)).toEqual(['trial_0d']);
+  });
+
   it('moves an old renewal date forward before checking', () => {
     const due = findDueReminders([{ ...base, next_renewal_date: '2026-09-29' }], '2026-10-26');
     expect(due[0]).toMatchObject({ kind: 'renewal_3d', targetDate: '2026-10-29' });

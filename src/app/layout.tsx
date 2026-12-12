@@ -42,7 +42,7 @@ const splineMono = Spline_Sans_Mono({
 
 const SITE_TITLE = 'Sweep: Keep track of your subscriptions';
 const SITE_DESCRIPTION =
-  'Put all your subscriptions in one place. Get a reminder before something renews or a free trial ends, and see how much you spend each month.';
+  'Put all your subscriptions in one place and see how much you spend each month. Sign up free to get a reminder before something renews or a free trial ends.';
 const OG_IMAGE = {
   url: `${SITE_URL}/og-image.png`,
   width: 1200,

@@ -20,6 +20,11 @@ const ReminderGuide = dynamic(
   { ssr: false }
 );
 
+const BringInOffer = dynamic(
+  () => import('@/components/account/BringInOffer').then((m) => m.BringInOffer),
+  { ssr: false }
+);
+
 const ServiceWorkerManager = dynamic(
   () => import('@/components/pwa/ServiceWorkerManager').then((m) => m.ServiceWorkerManager),
   { ssr: false }
@@ -71,6 +76,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* 7. "Make sure reminders arrive" steps, opened after turning reminders on */}
       <ReminderGuide />
+
+      {/* 8. After sign-in on a browser with Guest subscriptions: offer once to Bring them in */}
+      <BringInOffer />
     </div>
   );
 }

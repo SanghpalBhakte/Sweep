@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import type { Subscription } from '../types';
 import { formatCurrency } from './currency';
-import { getDaysUntil } from './dates';
+import { getDaysUntil, trialEndDate } from './dates';
 
 type IcsSub = Pick<
   Subscription,
@@ -41,16 +41,26 @@ function rrule(sub: IcsSub): string {
 }
 
 /**
- * One repeating all-day event for the next charge (the trial end while a trial is running),
+ * What the calendar event says and when: the trial end while a trial is running,
+ * otherwise the next charge. The form and the saved notice show this before download.
+ */
+export function calendarEvent(sub: IcsSub): { title: string; date: string; repeats: boolean } {
+  const trialEnds = Boolean(sub.is_trial && getDaysUntil(trialEndDate(sub)) >= 0);
+  const date = trialEnds ? trialEndDate(sub) : sub.next_renewal_date;
+  const price = formatCurrency(sub.amount, sub.currency);
+  const title = trialEnds ? `${sub.name} free trial ends (then ${price})` : `${sub.name} renews (${price})`;
+  // A trial ends once; a renewal repeats every cycle
+  return { title, date, repeats: !trialEnds };
+}
+
+/**
+ * One all-day event (repeating for a renewal, once for a trial end) for the next charge (the trial end while a trial is running),
  * with an alarm at 9am the day before.
  */
 export function buildSubscriptionIcs(sub: IcsSub, now: Date = new Date()): string {
-  const trialEnds = sub.is_trial && sub.trial_end_date && getDaysUntil(sub.trial_end_date) >= 0;
-  const date = trialEnds ? sub.trial_end_date! : sub.next_renewal_date;
+  const { title: summary, date, repeats } = calendarEvent(sub);
+  const trialEnds = !repeats;
   const price = formatCurrency(sub.amount, sub.currency);
-  const summary = trialEnds
-    ? `${sub.name} free trial ends (then ${price})`
-    : `${sub.name} renews (${price})`;
   const description = [
     trialEnds ? 'Cancel before today if you do not want to pay.' : `Sweep reminder: ${price} will be charged.`,
     sub.cancel_url ? `Cancel here: ${sub.cancel_url}` : '',
@@ -71,7 +81,7 @@ export function buildSubscriptionIcs(sub: IcsSub, now: Date = new Date()): strin
     `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`,
     `DTSTART;VALUE=DATE:${day}`,
     `DTEND;VALUE=DATE:${next}`,
-    `RRULE:${rrule(sub)}`,
+    ...(repeats ? [`RRULE:${rrule(sub)}`] : []),
     `SUMMARY:${escapeText(summary)}`,
     `DESCRIPTION:${escapeText(description)}`,
     ...(sub.cancel_url ? [`URL:${sub.cancel_url}`] : []),

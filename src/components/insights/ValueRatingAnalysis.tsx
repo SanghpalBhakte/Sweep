@@ -4,7 +4,7 @@ import React from 'react';
 import { Subscription } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
 import { calculateValueRatingBreakdown } from '@/lib/utils/analytics';
-import { formatCurrency } from '@/lib/utils/currency';
+import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 import { ShieldCheck, ThumbsUp, HelpCircle, Scissors, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import Link from 'next/link';
@@ -45,7 +45,7 @@ export function ValueRatingAnalysis({
         </div>
         {cancelCandidate && cancelCandidate.totalMonthly > 0 ? (
           <span className="text-xs text-danger font-medium font-mono">
-            Save up to {formatCurrency(cancelCandidate.totalMonthly, currency)}/mo
+            Could save up to {formatMoney(cancelCandidate.totalMonthly, currency)}/mo
           </span>
         ) : null}
       </CardHeader>
@@ -61,7 +61,7 @@ export function ValueRatingAnalysis({
             href="/subscriptions?tab=kill"
             className="inline-flex items-center min-h-[44px] text-xs font-semibold text-danger underline underline-offset-4"
           >
-            See your kill list and what you save in a year
+            See what you could cancel and save in a year
           </Link>
         ) : null}
 
@@ -89,7 +89,7 @@ export function ValueRatingAnalysis({
               <div className="flex items-baseline justify-between pt-1 border-t border-border/60">
                 <span className="text-[11px] text-muted-foreground">Monthly spend</span>
                 <span className="text-sm font-semibold text-foreground font-mono">
-                  {formatCurrency(item.totalMonthly, currency)}
+                  {formatMoney(item.totalMonthly, currency)}
                 </span>
               </div>
             </div>

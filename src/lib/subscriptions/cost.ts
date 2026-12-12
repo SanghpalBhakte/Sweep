@@ -1,7 +1,7 @@
 // What a subscription costs: per month, per charge, and the charges in a date
 // range. Every money total in the app comes through here, so billing cycles,
 // currency conversion and split subscriptions are handled in one place.
-import { format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import type { BillingCycle, SubscriptionShare } from '../types';
 import { convertCurrency } from '../utils/currency';
 import { addCycles } from '../utils/dates';
@@ -89,4 +89,29 @@ export function chargesBetween(sub: CostSub, from: Date, to: Date, view?: CostVi
 /** Sum of monthlyCost over many subscriptions. */
 export function totalMonthly(subs: CostSub[], view: CostView): number {
   return subs.reduce((sum, s) => sum + monthlyCost(s, view), 0);
+}
+
+export interface UpcomingCharge<S> extends Charge {
+  subscription: S;
+  /** Days from today: 0 is today. */
+  days: number;
+}
+
+/** Every Charge from today through `days` days ahead, both included, soonest first. */
+export function upcomingCharges<S extends CostSub>(
+  subs: S[],
+  days: number,
+  view?: CostView,
+  today: Date = new Date()
+): UpcomingCharge<S>[] {
+  const start = startOfDay(today);
+  return subs
+    .flatMap((subscription) =>
+      chargesBetween(subscription, start, addDays(start, days), view).map((c) => ({
+        ...c,
+        subscription,
+        days: differenceInCalendarDays(parseISO(c.date), start),
+      }))
+    )
+    .sort((a, b) => a.days - b.days);
 }

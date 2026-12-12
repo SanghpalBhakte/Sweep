@@ -9,7 +9,7 @@ import { ButtonLink } from '@/components/ui/Button';
 export const dynamic = 'force-static';
 
 const POINTS = [
-  { icon: Bell, text: 'Get a reminder before something renews or a free trial ends.' },
+  { icon: Bell, text: 'With a free account, get a reminder before something renews or a free trial ends.' },
   { icon: IndianRupee, text: 'See what you spend each month, all in one number.' },
   { icon: UploadCloud, text: 'Add things by hand or pull them from a bank statement.' },
 ];

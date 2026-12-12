@@ -50,7 +50,7 @@ const AnnualOptimizationReview = dynamic(
     loading: () => <Skeleton className="h-44 w-full rounded-xl" />,
   }
 );
-import { formatCurrency } from '@/lib/utils/currency';
+import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 import {
   calculateSpendTrend,
   calculateTopSubscriptions,
@@ -193,11 +193,11 @@ export default function InsightsPage() {
         className="rounded-xl bg-card border border-border/60 shadow-xs grid grid-cols-2 lg:grid-cols-4 overflow-hidden"
       >
         {[
-          { label: 'Per month', value: stats.monthlyTotal, note: `${stats.activeCount} active` },
-          { label: 'Per year', value: stats.yearlyProjected, note: 'if nothing changes' },
+          { label: 'Monthly equivalent', value: stats.monthlyTotal, note: `${stats.activeCount} active` },
+          { label: 'Yearly equivalent', value: stats.yearlyProjected, note: 'if nothing changes' },
           { label: 'Average', value: stats.averageMonthlySpend, note: 'per subscription, monthly' },
           {
-            label: 'Next 30 days',
+            label: 'Due in the next 30 days',
             value: stats.upcoming30DaysTotal,
             note: `${upcoming30Days.length} charge${upcoming30Days.length === 1 ? '' : 's'}`,
           },
@@ -211,7 +211,6 @@ export default function InsightsPage() {
               <AnimatedCurrency
                 value={item.value}
                 currency={currency}
-                showCents={false}
                 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight"
               />
             </p>
@@ -293,13 +292,13 @@ export default function InsightsPage() {
               <div className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-danger mt-1.5 shrink-0" />
                 <p>
-                  <strong className="text-danger">Marked to cancel:</strong> You marked{' '}
-                  {stats.cancelCandidateCount} subscription{stats.cancelCandidateCount === 1 ? '' : 's'} to cancel.
-                  Cancelling {stats.cancelCandidateCount === 1 ? 'it' : 'them'} saves{' '}
+                  <strong className="text-danger">Planning to cancel:</strong> You are planning to cancel{' '}
+                  {stats.cancelCandidateCount} subscription{stats.cancelCandidateCount === 1 ? '' : 's'}.
+                  If you cancel {stats.cancelCandidateCount === 1 ? 'it' : 'them'}, you&apos;d save{' '}
                   <strong className="text-foreground font-mono">
-                    {formatCurrency(stats.potentialMonthlySavings, currency)}/mo
+                    {formatMoney(stats.potentialMonthlySavings, currency)}/mo
                   </strong>{' '}
-                  ({formatCurrency(stats.potentialMonthlySavings * 12, currency)}/year).
+                  ({formatMoney(stats.potentialMonthlySavings * 12, currency)}/year).
                 </p>
               </div>
             ) : null}

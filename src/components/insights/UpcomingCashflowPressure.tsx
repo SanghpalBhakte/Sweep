@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { UpcomingPaymentItem } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/Card';
-import { formatCurrency } from '@/lib/utils/currency';
+import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 import { formatDate } from '@/lib/utils/dates';
 import { Badge } from '../ui/Badge';
 import { Calendar } from 'lucide-react';
@@ -53,7 +53,7 @@ export function UpcomingCashflowPressure({
 
         <div className="shrink-0 whitespace-nowrap text-right">
           <div className="text-sm font-bold text-foreground font-mono">
-            {formatCurrency(total30Days, currency, { showCents: false })}
+            {formatMoney(total30Days, currency)}
           </div>
           <span className="text-[11px] text-muted-foreground">
             {items.length} charge{items.length === 1 ? '' : 's'} upcoming
@@ -105,7 +105,7 @@ export function UpcomingCashflowPressure({
                     </div>
                     {isDifferentCurrency ? (
                       <div className="text-[11px] text-primary font-mono">
-                        ≈ {formatCurrency(convertedAmount, currency)}
+                        ≈ {formatMoney(convertedAmount, currency)}
                       </div>
                     ) : (
                       <div className="text-[11px] text-muted-foreground capitalize">

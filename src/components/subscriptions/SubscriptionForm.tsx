@@ -43,12 +43,15 @@ import { withBuiltinPaymentMethods, isBuiltinPaymentMethod } from '@/lib/constan
 import { suggestCategoryForMerchant } from '@/lib/utils/recurringDetector';
 import { AddCategoryModal } from './AddCategoryModal';
 import { REMINDER_DAY_CHOICES, reminderDaysFor, toggleReminderDay as toggleDay } from '@/lib/reminders/preferences';
+import { SavedReminderNotice } from '@/components/reminders/SavedReminderNotice';
+import { ReminderStatusLine } from '@/components/reminders/ReminderStatusLine';
 
 interface SubscriptionFormProps {
   initialData?: Subscription;
   categories: Category[];
   paymentMethods: PaymentMethod[];
-  onSubmit: (data: SubscriptionFormData) => Promise<void>;
+  /** Resolves with the saved subscription when the caller has it, for the reminder notice. */
+  onSubmit: (data: SubscriptionFormData) => Promise<Subscription | void>;
   onDelete?: (id: string) => Promise<void>;
   isEditing?: boolean;
 }
@@ -74,6 +77,8 @@ export function SubscriptionForm({
   const [extraCategories, setExtraCategories] = useState<Category[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+  // The last subscription saved with Save & add another, for its reminder notice
+  const [savedSub, setSavedSub] = useState<Subscription | null>(null);
 
   // Available Categories (strictly from database query, including embedded initial relation if present)
   const availableCategories = useMemo(() => {
@@ -161,6 +166,7 @@ export function SubscriptionForm({
   const [isTrial, setIsTrial] = useState<boolean>(initialData?.is_trial || false);
   const [trialEndDate, setTrialEndDate] = useState<string>(
     initialData?.trial_end_date ||
+      (initialData?.is_trial ? initialData.next_renewal_date : undefined) ||
       new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
   );
   const [valueRating, setValueRating] = useState<ValueRating>(
@@ -202,6 +208,7 @@ export function SubscriptionForm({
     setIsTrial(Boolean(initialData.is_trial));
     setTrialEndDate(
       initialData.trial_end_date ||
+        (initialData.is_trial ? initialData.next_renewal_date : undefined) ||
         new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
     );
     setValueRating(initialData.value_rating || 'useful');
@@ -355,13 +362,14 @@ export function SubscriptionForm({
     ) {
       return null;
     }
-    if (!validateDateString(nextRenewalDate, 'Next Billing Date')) {
+    if (!isTrial && !validateDateString(nextRenewalDate, 'Next Billing Date')) {
       return null;
     }
     if (startDate && !validateDateString(startDate, 'Start Date')) {
       return null;
     }
-    if (isTrial && trialEndDate && !validateDateString(trialEndDate, 'Trial Expiration Date')) {
+    // A trial's one date is its Trial end and first Charge, so it must be there
+    if (isTrial && !validateDateString(trialEndDate, 'Trial End Date')) {
       return null;
     }
 
@@ -397,9 +405,10 @@ export function SubscriptionForm({
       category_id: resolvedCategoryId,
       payment_method_id: resolvedPaymentMethodId,
       start_date: startDate,
-      next_renewal_date: nextRenewalDate,
+      // A trial's first Charge is on its Trial end
+      next_renewal_date: isTrial ? trialEndDate : nextRenewalDate,
       is_trial: isTrial,
-      trial_end_date: isTrial ? trialEndDate : undefined,
+      trial_end_date: isTrial ? trialEndDate : null,
       reminder_offsets: reminderDays,
       value_rating: valueRating,
       cancel_url: cancelUrl.trim() || undefined,
@@ -439,9 +448,10 @@ export function SubscriptionForm({
 
     setIsSubmitting(true);
     try {
-      await onSubmit(payload);
+      const saved = await onSubmit(payload);
       if (!isEditing) {
-        router.push('/subscriptions');
+        // The list shows whether Sweep will remind about it, and the calendar file
+        router.push(saved ? `/subscriptions?saved=${encodeURIComponent(saved.id)}` : '/subscriptions');
       }
     } catch (err: unknown) {
       const errorMsg =
@@ -458,6 +468,7 @@ export function SubscriptionForm({
 
     setError(null);
     setSuccessNotice(null);
+    setSavedSub(null);
 
     const payload = buildPayload();
     if (!payload) return;
@@ -478,7 +489,8 @@ export function SubscriptionForm({
 
     setIsSubmitting(true);
     try {
-      await onSubmit(payload);
+      const saved = await onSubmit(payload);
+      setSavedSub(saved || null);
 
       // Reset form for next entry
       const savedName = name.trim();
@@ -570,7 +582,9 @@ export function SubscriptionForm({
       </div>
 
       {/* Transient Success Notice */}
-      {successNotice ? (
+      {successNotice && savedSub ? (
+        <SavedReminderNotice subscription={savedSub} message={successNotice} className="animate-in fade-in duration-150" />
+      ) : successNotice ? (
         <div className="p-3 text-xs bg-success-subtle border border-success/30 text-success rounded-lg flex items-center gap-2 animate-in fade-in duration-150">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{successNotice}</span>
@@ -772,13 +786,24 @@ export function SubscriptionForm({
               <option value="custom">Every few days (custom)</option>
             </Select>
 
-            <Input
-              label="Next Billing Date *"
-              type="date"
-              value={nextRenewalDate}
-              onChange={(e) => setNextRenewalDate(e.target.value)}
-              required
-            />
+            {/* A trial's first Charge is on its Trial end, so it has one date, not two */}
+            {isTrial ? (
+              <Input
+                label="Trial ends (first charge) *"
+                type="date"
+                value={trialEndDate}
+                onChange={(e) => setTrialEndDate(e.target.value)}
+                required
+              />
+            ) : (
+              <Input
+                label="Next Billing Date *"
+                type="date"
+                value={nextRenewalDate}
+                onChange={(e) => setNextRenewalDate(e.target.value)}
+                required
+              />
+            )}
           </div>
 
           {billingCycle === 'custom' ? (
@@ -793,6 +818,21 @@ export function SubscriptionForm({
               required
             />
           ) : null}
+
+          {/* Free Trial Toggle */}
+          <div className="p-3 rounded-lg bg-surface/40 border border-border/60">
+            <label className="flex items-center gap-2 max-md:min-h-[44px] text-xs font-medium text-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isTrial}
+                onChange={(e) => setIsTrial(e.target.checked)}
+                className="w-5 h-5 md:w-4 md:h-4 rounded text-primary border-border accent-primary"
+              />
+              <span>Free trial period</span>
+            </label>
+          </div>
+
+          <ReminderStatusLine kind={isTrial ? 'trial' : 'renewal'} days={reminderDays} />
 
           {/* Category & Payment Method */}
           <div className="pt-2 border-t border-border/60">
@@ -905,7 +945,7 @@ export function SubscriptionForm({
           <span>
             {showMoreOptions
               ? 'Hide additional options'
-              : '+ Add notes, trial alerts & details (Optional)'}
+              : '+ Add notes, reminder days & details (Optional)'}
           </span>
           {showMoreOptions ? (
             <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
@@ -957,43 +997,17 @@ export function SubscriptionForm({
               </Select>
             </div>
 
-            {/* Free Trial Toggle */}
-            <div className="p-3 rounded-lg bg-surface/40 border border-border/60 space-y-2.5">
-              <label className="flex items-center gap-2 max-md:min-h-[44px] text-xs font-medium text-foreground cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isTrial}
-                  onChange={(e) => setIsTrial(e.target.checked)}
-                  className="w-5 h-5 md:w-4 md:h-4 rounded text-primary border-border accent-primary"
-                />
-                <span>Free trial period</span>
-              </label>
-
-              {isTrial ? (
-                <div className="pl-6 pt-1">
-                  <Input
-                    label="Trial Expiration Date *"
-                    type="date"
-                    value={trialEndDate}
-                    onChange={(e) => setTrialEndDate(e.target.value)}
-                    required={isTrial}
-                    helperText="Advance reminder sent before expiration."
-                  />
-                </div>
-              ) : null}
-            </div>
-
             {/* Value Tier & Cancellation Link */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Select
-                label="Value tier"
+                label="Rating"
                 value={valueRating}
                 onChange={(e) => setValueRating(e.target.value as ValueRating)}
               >
                 <option value="essential">Essential (use it all the time)</option>
                 <option value="useful">Useful (use it often)</option>
                 <option value="rarely_used">Rarely used (hardly use it)</option>
-                <option value="cancel_candidate">Cancel candidate (planning to cancel)</option>
+                <option value="cancel_candidate">Planning to cancel</option>
               </Select>
 
               <Input

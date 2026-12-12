@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { formatCurrency } from '@/lib/utils/currency';
+import { formatCurrency, formatMoney } from '@/lib/utils/currency';
 import { cn } from '@/lib/utils/cn';
 
 interface AnimatedCurrencyProps {
@@ -9,6 +9,7 @@ interface AnimatedCurrencyProps {
   currency: string;
   className?: string;
   duration?: number;
+  /** Leave out to use the shared total rule (formatMoney). */
   showCents?: boolean;
 }
 
@@ -17,7 +18,7 @@ export function AnimatedCurrency({
   currency,
   className,
   duration = 180,
-  showCents = true,
+  showCents,
 }: AnimatedCurrencyProps) {
   const [displayValue, setDisplayValue] = useState(value);
   const [isTransitioning, setIsTransitioning] = useState(false);
@@ -85,7 +86,9 @@ export function AnimatedCurrency({
         className
       )}
     >
-      {formatCurrency(displayValue, currency, { showCents })}
+      {showCents === undefined
+        ? formatMoney(displayValue, currency)
+        : formatCurrency(displayValue, currency, { showCents })}
     </span>
   );
 }

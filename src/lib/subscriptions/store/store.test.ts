@@ -91,6 +91,13 @@ function fakeSupabase(tables: Record<string, Row[]> = {}, failing: string[] = []
 }
 
 describe('Guest store', () => {
+  it('shows an older trial charging on its Trial end, not on an earlier billing date', async () => {
+    const store = guestStore(memoryStorage());
+    await store.addSubscription(form({ name: 'Dummy Old Trial', is_trial: true, trial_end_date: '2099-02-01', next_renewal_date: '2020-01-10' }));
+    const [sub] = await store.subscriptions();
+    expect(sub.next_renewal_date).toBe('2099-02-01');
+  });
+
   it('adds, changes and deletes subscriptions in this browser', async () => {
     const storage = memoryStorage();
     const store = guestStore(storage);

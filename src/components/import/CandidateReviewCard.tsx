@@ -229,7 +229,7 @@ export function CandidateReviewCard({
             {/* Value Rating */}
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block mb-1">
-                Value tier
+                Rating
               </label>
               <select
                 value={candidate.valueRating}
@@ -238,13 +238,13 @@ export function CandidateReviewCard({
                     valueRating: e.target.value as ValueRating,
                   })
                 }
-                aria-label="Value tier"
+                aria-label="Rating"
                 className="sweep-input w-full h-8 px-2 py-1 text-xs"
               >
                 <option value="essential">Essential</option>
                 <option value="useful">Useful</option>
                 <option value="rarely_used">Rarely used</option>
-                <option value="cancel_candidate">Cancel candidate</option>
+                <option value="cancel_candidate">Planning to cancel</option>
               </select>
             </div>
           </div>

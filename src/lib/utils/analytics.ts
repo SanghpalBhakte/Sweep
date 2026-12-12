@@ -8,7 +8,7 @@ import {
   ValueRating,
 } from '../types';
 import { chargesBetween, monthlyCost, totalMonthly, type CostView } from '../subscriptions/cost';
-import { getDaysUntil, isUpcomingSoon } from './dates';
+import { getDaysUntil, isUpcomingSoon, trialEnded } from './dates';
 import { DEFAULT_OFFLINE_RATES } from '../services/exchangeRateService';
 import { addDays, format, subMonths, startOfMonth, parseISO, isBefore } from 'date-fns';
 
@@ -28,7 +28,8 @@ export function calculateDashboardStats(
   const cancelCandidates = subscriptions.filter(
     (s) => s.value_rating === 'cancel_candidate' && s.status === 'active'
   );
-  const overdueSubs = activeSubs.filter((s) => getDaysUntil(s.next_renewal_date) < 0);
+  // An ended trial waits for its Trial outcome; it is not overdue (but still counts in totals, as kept)
+  const overdueSubs = activeSubs.filter((s) => getDaysUntil(s.next_renewal_date) < 0 && !trialEnded(s));
 
   const monthlyTotal = activeSubs.reduce((acc, sub) => {
     const converted = monthlyCost(sub, view);
@@ -36,7 +37,7 @@ export function calculateDashboardStats(
   }, 0);
 
   const averageMonthlySpend =
-    activeSubs.length > 0 ? Math.round((monthlyTotal / activeSubs.length) * 100) / 100 : 0;
+    activeSubs.length > 0 ? monthlyTotal / activeSubs.length : 0;
 
   const potentialMonthlySavings = cancelCandidates.reduce((acc, sub) => {
     const converted = monthlyCost(sub, view);
@@ -61,17 +62,18 @@ export function calculateDashboardStats(
   const nextUpcomingRenewal = sortedActive.length > 0 ? sortedActive[0] : null;
 
   return {
-    monthlyTotal: Math.round(monthlyTotal * 100) / 100,
-    yearlyProjected: Math.round(monthlyTotal * 12 * 100) / 100,
+    // Full precision: only formatMoney rounds, at display time
+    monthlyTotal,
+    yearlyProjected: monthlyTotal * 12,
     averageMonthlySpend,
     activeCount: activeSubs.length,
     pausedCount: pausedSubs.length,
     trialCount: trialSubs.length,
     cancelCandidateCount: cancelCandidates.length,
     overdueCount: overdueSubs.length,
-    potentialMonthlySavings: Math.round(potentialMonthlySavings * 100) / 100,
+    potentialMonthlySavings,
     upcomingRenewalsCount,
-    upcoming30DaysTotal: Math.round(upcoming30DaysTotal * 100) / 100,
+    upcoming30DaysTotal,
     nextUpcomingRenewal,
     displayCurrency: targetCurrency,
   };
@@ -139,8 +141,8 @@ export function calculateTopSubscriptions(
 
     return {
       subscription: sub,
-      monthlyAmount: Math.round(rawMonthly * 100) / 100,
-      convertedMonthlyAmount: Math.round(convertedMonthly * 100) / 100,
+      monthlyAmount: rawMonthly,
+      convertedMonthlyAmount: convertedMonthly,
       percentageOfTotal,
     };
   });
@@ -184,7 +186,7 @@ export function calculateSpendTrend(
     points.push({
       monthLabel,
       yearMonth,
-      totalMonthly: Math.round(totalMonthly * 100) / 100,
+      totalMonthly: totalMonthly,
       activeCount: subsInMonth.length,
     });
   }
@@ -252,7 +254,7 @@ export function calculateCategoryBreakdown(
 
     results.push({
       category,
-      totalMonthly: Math.round(data.total * 100) / 100,
+      totalMonthly: data.total,
       percentage: Math.round((data.total / totalMonthly) * 100),
       count: data.count,
     });
@@ -285,7 +287,7 @@ export function calculateValueRatingBreakdown(
     { rating: 'essential', label: 'Essential' },
     { rating: 'useful', label: 'Useful' },
     { rating: 'rarely_used', label: 'Rarely Used' },
-    { rating: 'cancel_candidate', label: 'Cancel Candidates' },
+    { rating: 'cancel_candidate', label: 'Planning to cancel' },
   ];
 
   return ratings.map((r) => {
@@ -297,15 +299,15 @@ export function calculateValueRatingBreakdown(
     return {
       rating: r.rating,
       label: r.label,
-      totalMonthly: Math.round(monthly * 100) / 100,
+      totalMonthly: monthly,
       count: subs.length,
       percentage: totalMonthly > 0 ? Math.round((monthly / totalMonthly) * 100) : 0,
     };
   });
 }
 
-/** Active subs you rated "Rarely used" or "Cancel". */
-export function getKillList(subscriptions: Subscription[]): Subscription[] {
+/** Could cancel: active subs you rated "Rarely used" or "Planning to cancel". */
+export function getCouldCancel(subscriptions: Subscription[]): Subscription[] {
   return subscriptions.filter(
     (s) =>
       s.status === 'active' &&
@@ -314,14 +316,14 @@ export function getKillList(subscriptions: Subscription[]): Subscription[] {
 }
 
 /**
- * What you save in a year if every sub on the kill list is cancelled, in the display currency.
+ * What you would save in a year if every sub you could cancel is cancelled, in the display currency.
  * For split subs only your own part counts, since friends pay the rest.
  */
-export function calculateKillListYearlySavings(
+export function calculateCouldCancelYearlySavings(
   subscriptions: Subscription[],
   targetCurrency: string = 'USD',
   rates: Record<string, number> = DEFAULT_OFFLINE_RATES
 ): number {
-  const yearly = totalMonthly(getKillList(subscriptions), { currency: targetCurrency, rates }) * 12;
-  return Math.round(yearly);
+  const yearly = totalMonthly(getCouldCancel(subscriptions), { currency: targetCurrency, rates }) * 12;
+  return yearly;
 }
