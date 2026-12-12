@@ -8,7 +8,7 @@ import {
   ValueRating,
 } from '../types';
 import { chargesBetween, monthlyCost, totalMonthly, type CostView } from '../subscriptions/cost';
-import { getDaysUntil, isUpcomingSoon } from './dates';
+import { getDaysUntil, isUpcomingSoon, trialEnded } from './dates';
 import { DEFAULT_OFFLINE_RATES } from '../services/exchangeRateService';
 import { addDays, format, subMonths, startOfMonth, parseISO, isBefore } from 'date-fns';
 
@@ -28,7 +28,8 @@ export function calculateDashboardStats(
   const cancelCandidates = subscriptions.filter(
     (s) => s.value_rating === 'cancel_candidate' && s.status === 'active'
   );
-  const overdueSubs = activeSubs.filter((s) => getDaysUntil(s.next_renewal_date) < 0);
+  // An ended trial waits for its Trial outcome; it is not overdue (but still counts in totals, as kept)
+  const overdueSubs = activeSubs.filter((s) => getDaysUntil(s.next_renewal_date) < 0 && !trialEnded(s));
 
   const monthlyTotal = activeSubs.reduce((acc, sub) => {
     const converted = monthlyCost(sub, view);

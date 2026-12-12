@@ -9,7 +9,8 @@ import { useAuth } from '@/context/AuthContext';
 import { InstallCard } from '@/components/pwa/InstallCard';
 import { TurnOnRemindersCard, useShowTurnOnReminders } from '@/components/reminders/TurnOnRemindersCard';
 import { WelcomeScreen } from '@/components/dashboard/WelcomeScreen';
-import { ButtonLink } from '@/components/ui/Button';
+import { Button, ButtonLink } from '@/components/ui/Button';
+import { trialOutcomeChanges, type TrialOutcome } from '@/lib/subscriptions/trialOutcome';
 import { RenewalStrip } from '@/components/dashboard/RenewalStrip';
 import { AnimatedCurrency } from '@/components/ui/AnimatedCurrency';
 import { Subscription } from '@/lib/types';
@@ -18,7 +19,7 @@ import {
   formatCycle,
   formatMoney,
 } from '@/lib/utils/currency';
-import { formatShortDate, getCountdownBadge, getDaysUntil, trialEndDate } from '@/lib/utils/dates';
+import { formatShortDate, getCountdownBadge, getDaysUntil, trialEndDate, trialEnded } from '@/lib/utils/dates';
 import { chargeAmount, chargesBetween, monthlyCost, type CostSub, type CostView } from '@/lib/subscriptions/cost';
 import { Plus, UploadCloud, ChevronRight, CheckCircle2, WalletCards } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -224,8 +225,47 @@ function TrialReviewRow({ sub, displayCurrency, view }: { sub: Subscription; dis
   );
 }
 
+/** A Free trial past its Trial end: asks once what happened. Totals count it as kept meanwhile. */
+function TrialOutcomeRow({ sub, onAnswer }: { sub: Subscription; onAnswer: (sub: Subscription, outcome: TrialOutcome) => Promise<void> }) {
+  const [saving, setSaving] = useState<TrialOutcome | null>(null);
+  const [failed, setFailed] = useState(false);
+  const answer = async (outcome: TrialOutcome) => {
+    setSaving(outcome);
+    setFailed(false);
+    try {
+      await onAnswer(sub, outcome);
+    } catch {
+      setFailed(true);
+      setSaving(null);
+    }
+  };
+  return (
+    <li className="py-2" data-testid="trial-outcome">
+      <div className="flex items-start gap-2.5 text-sm">
+        <span aria-hidden="true" className="mt-1.5 w-2 h-2 rounded-full shrink-0 bg-warning" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-foreground truncate">{sub.name}</p>
+          <p className="text-xs text-muted-foreground">
+            Trial ended {format(parseISO(trialEndDate(sub)), 'EEE d MMM')}. Kept or cancelled?
+          </p>
+          <p className="text-xs text-muted-foreground">Counted as kept until you say.</p>
+          {failed ? <p className="text-xs text-danger">That didn&apos;t save. Try again.</p> : null}
+          <div className="mt-1.5 flex gap-2">
+            <Button size="xs" variant="outline" disabled={saving !== null} onClick={() => answer('kept')}>
+              {saving === 'kept' ? 'Saving…' : 'Kept'}
+            </Button>
+            <Button size="xs" variant="ghost" disabled={saving !== null} onClick={() => answer('cancelled')}>
+              {saving === 'cancelled' ? 'Saving…' : 'Cancelled'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 export function DashboardClient() {
-  const { subscriptions, stats, displayCurrency, exchangeRates, isLoading } = useSubscriptions();
+  const { subscriptions, stats, displayCurrency, exchangeRates, isLoading, updateSubscription } = useSubscriptions();
   const { user } = useAuth();
   const showTurnOnReminders = useShowTurnOnReminders(subscriptions.length > 0, Boolean(user));
 
@@ -261,6 +301,8 @@ export function DashboardClient() {
     );
     const buckets: Record<GroupKey, Subscription[]> = { overdue: [], week: [], month: [], later: [] };
     for (const sub of sorted) {
+      // A trial past its Trial end waits for its Trial outcome in Needs a look; it is not overdue
+      if (trialEnded(sub)) continue;
       const days = getDaysUntil(sub.next_renewal_date);
       if (days < 0) buckets.overdue.push(sub);
       else if (days <= 7) buckets.week.push(sub);
@@ -299,6 +341,10 @@ export function DashboardClient() {
     })
     .sort((a, b) => getDaysUntil(trialEndDate(a)) - getDaysUntil(trialEndDate(b)));
   const trialsEnding = trialsEndingSubs.length;
+  const trialsEndedSubs = activeSubscriptions.filter((s) => trialEnded(s));
+  const answerTrial = async (sub: Subscription, outcome: TrialOutcome) => {
+    await updateSubscription(sub.id, trialOutcomeChanges(sub, outcome));
+  };
 
   // Each active subscription's cost per month, in the display currency
   const monthlyCosts = useMemo(
@@ -412,8 +458,11 @@ export function DashboardClient() {
           <SidePanel title="Needs a look">
             {isLoading ? (
               <PanelSkeleton rows={2} />
-            ) : attention.length > 0 || trialsEnding > 0 ? (
+            ) : attention.length > 0 || trialsEnding > 0 || trialsEndedSubs.length > 0 ? (
               <ul className="-my-1">
+                {trialsEndedSubs.map((sub) => (
+                  <TrialOutcomeRow key={sub.id} sub={sub} onAnswer={answerTrial} />
+                ))}
                 {trialsEndingSubs.map((sub) => (
                   <TrialReviewRow key={sub.id} sub={sub} displayCurrency={targetCurrency} view={view} />
                 ))}

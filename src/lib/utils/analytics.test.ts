@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { format, addDays } from 'date-fns';
-import { calculateCouldCancelYearlySavings, calculateUpcoming30DayCharges, getCouldCancel } from './analytics';
+import { calculateCouldCancelYearlySavings, calculateDashboardStats, calculateUpcoming30DayCharges, getCouldCancel } from './analytics';
 import type { Subscription } from '../types';
 
 const day = (n: number) => format(addDays(new Date(), n), 'yyyy-MM-dd');
@@ -56,5 +56,15 @@ describe('could cancel', () => {
   it('counts only your part of a split sub', () => {
     const split = sub({ name: 's', value_rating: 'rarely_used', amount: 139, shares: [{ name: 'Rahul', amount: 70 }] });
     expect(calculateCouldCancelYearlySavings([split], 'INR')).toBe(69 * 12);
+  });
+});
+
+describe('a trial past its Trial end with no outcome', () => {
+  it('is counted in totals as kept, but is not overdue', () => {
+    const ended = sub({ name: 'ended', is_trial: true, trial_end_date: day(-3), next_renewal_date: day(-3) });
+    const late = sub({ name: 'late', next_renewal_date: day(-3) });
+    const stats = calculateDashboardStats([ended, late], 'INR');
+    expect(stats.monthlyTotal).toBe(200);
+    expect(stats.overdueCount).toBe(1);
   });
 });

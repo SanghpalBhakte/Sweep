@@ -13,7 +13,7 @@ import {
   formatMoney,
 } from '@/lib/utils/currency';
 import { monthlyCost } from '@/lib/subscriptions/cost';
-import { getCountdownBadge, getDaysUntil, formatDate } from '@/lib/utils/dates';
+import { getCountdownBadge, getDaysUntil, formatDate, trialEnded } from '@/lib/utils/dates';
 import { cn } from '@/lib/utils/cn';
 import { cancelStepsFor } from '@/lib/constants/paymentMethods';
 import { studentPlanHint } from '@/lib/constants/popularServices';
@@ -56,7 +56,8 @@ export function SubscriptionCard({ subscription, onToggleStatus }: SubscriptionC
   const days = getDaysUntil(subscription.next_renewal_date);
   const isActive = subscription.status === 'active';
   const cancelSteps = cancelStepsFor(subscription.payment_method);
-  const overdue = isActive && days < 0;
+  const ended = trialEnded(subscription);
+  const overdue = isActive && days < 0 && !ended;
   const studentHint = isActive ? studentPlanHint(subscription) : null;
 
   const hasUnreviewedPriceHike =
@@ -81,11 +82,12 @@ export function SubscriptionCard({ subscription, onToggleStatus }: SubscriptionC
   const notes: { text: string; tone?: 'danger' | 'warning' }[] = [];
   if (subscription.status === 'canceled') notes.push({ text: 'Canceled' });
   else if (subscription.status === 'paused') notes.push({ text: 'Paused' });
+  else if (ended) notes.push({ text: 'Trial ended: kept or cancelled?' });
   else if (overdue) notes.push({ text: countdown.label, tone: 'danger' });
   else if (countdown.urgent || countdown.warning) {
     notes.push({ text: countdown.label, tone: countdown.urgent ? 'danger' : 'warning' });
   }
-  if (subscription.is_trial && isActive) notes.push({ text: 'Free trial' });
+  if (subscription.is_trial && isActive && !ended) notes.push({ text: 'Free trial' });
   if (hasUnreviewedPriceHike) notes.push({ text: 'Price went up', tone: 'warning' });
   if (subscription.value_rating === 'cancel_candidate' && isActive) {
     notes.push({ text: 'Planning to cancel' });

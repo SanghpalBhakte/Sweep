@@ -42,7 +42,7 @@ export function deriveAppAlerts(
           message =
             daysUntilTrial === 0
               ? 'Free trial ends today. Cancel now if you do not want to pay.'
-              : `Trial ended ${Math.abs(daysUntilTrial)} days ago. Check if you were charged.`;
+              : 'Trial ended: kept or cancelled? Say on Overview.';
         } else if (daysUntilTrial === 1) {
           severity = 'urgent';
           message = 'Free trial ends tomorrow. Cancel today if you don\'t want it.';

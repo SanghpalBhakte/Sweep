@@ -124,7 +124,9 @@ export function AlertsBanner() {
                         : alert.daysUntil === 1
                         ? 'Tomorrow'
                         : alert.daysUntil < 0
-                        ? `${Math.abs(alert.daysUntil)}d overdue`
+                        ? alert.isTrial
+                          ? 'Trial ended'
+                          : `${Math.abs(alert.daysUntil)}d overdue`
                         : `In ${alert.daysUntil} days`}
                     </Badge>
                   </div>
