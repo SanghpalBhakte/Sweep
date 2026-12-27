@@ -14,6 +14,10 @@ A small web app that keeps all your subscriptions in one list and reminds you be
 - Add things by hand or pull them from a bank statement
 - Works on your phone and can be installed like an app
 
+## When does a free trial end?
+
+If you enter a trial end date, Sweep uses it. If you only know when you’ll be charged, it uses that date instead. The overview, trial review and calendar export all [use the same rule](src/lib/utils/dates.ts).
+
 ## How it's built
 
 Next.js 15 (App Router) with TypeScript and Tailwind CSS v4. Supabase for sign-in and the database, with row level security so each person only sees their own data. Web Push for reminders. Vitest for the tests on the money and date maths. GitHub Actions runs the checks and Vercel deploys.
