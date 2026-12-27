@@ -22,7 +22,7 @@ If you enter a trial end date, Sweep uses it. If you only know when you’ll be 
 
 Next.js 15 (App Router) with TypeScript and Tailwind CSS v4. Supabase for sign-in and the database, with row level security so each person only sees their own data. Web Push for reminders. Vitest for the tests on the money and date maths. GitHub Actions runs the checks and Vercel deploys.
 
-Most of the code is written with Claude Code. I decide what goes in, design the screens and test them.
+I choose what goes into Sweep, design the screens and check the changes by hand. Claude Code writes the app and its automated tests.
 
 ## Run it locally
 
